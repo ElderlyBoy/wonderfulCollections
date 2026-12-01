@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>three.js 3D 实践 · wonderfulCollections</title>
+    <meta name="description" content="three.js 3D 实践：场景/相机/渲染器搭建、光照与材质、几何体切换、拖拽旋转与滚轮缩放，含 ResizeObserver 自适应与资源释放。" />
+    <meta name="keywords" content="three.js,WebGL,3D,Vue3,前端 3D" />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#4f46e5" />
+    <meta name="application-name" content="wonderfulCollections" />
+    <link rel="icon" href="https://shiniest.cn/logo.png" />
+    <link rel="apple-touch-icon" href="https://shiniest.cn/logo.png" />
+    <link rel="preconnect" href="https://unpkg.com" crossorigin />
+    <link rel="preconnect" href="https://picsum.photos" />
+    <link rel="dns-prefetch" href="https://fastly.picsum.photos" />
+    <link rel="canonical" href="https://practices.shiniest.cn/collections/three/" />
+    <meta property="og:url" content="https://practices.shiniest.cn/collections/three/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="wonderfulCollections" />
+    <meta property="og:title" content="three.js 3D 实践 · wonderfulCollections" />
+    <meta property="og:description" content="three.js 3D 实践：场景/相机/渲染器搭建、光照与材质、几何体切换、拖拽旋转与滚轮缩放，含 ResizeObserver 自适应与资源释放。" />
+    <meta property="og:image" content="https://shiniest.cn/logo.png" />
+    <meta property="og:image:alt" content="wonderfulCollections logo" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="three.js 3D 实践 · wonderfulCollections" />
+    <meta name="twitter:description" content="three.js 3D 实践：场景/相机/渲染器搭建、光照与材质、几何体切换、拖拽旋转与滚轮缩放，含 ResizeObserver 自适应与资源释放。" />
+    <meta name="twitter:image" content="https://shiniest.cn/logo.png" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"three.js 3D 实践","description":"three.js 场景搭建、光照材质与交互旋转的 Vue3 实践。","inLanguage":"en","isPartOf":{"@type":"WebSite","name":"wonderfulCollections","url":"https://practices.shiniest.cn/"},"url":"https://practices.shiniest.cn/collections/three/"}</script>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #111; background: #fbfbfd; }
+      .page { max-width: 1080px; margin: auto; padding: 60px 24px 80px; }
+      .top h1 { font-size: 40px; letter-spacing: -0.02em; }
+      .top p { margin-top: 10px; max-width: 640px; font-size: 14px; line-height: 1.7; color: #6b7280; }
+      .card { margin-top: 32px; padding: 24px; border: 1px solid #e7e8ec; border-radius: 16px; background: #fff; }
+      .card h2 { font-size: 15px; font-weight: 600; letter-spacing: 0.02em; }
+      .card h2 span { display: inline-block; margin-left: 8px; font-size: 12px; font-weight: 400; color: #9ca3af; }
+      .stage { height: min(58vh, 460px); margin-top: 16px; border-radius: 12px; overflow: hidden; background: #0f1117; }
+      .stage canvas { display: block; }
+      .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: 18px; padding-top: 18px; border-top: 1px solid #f0f0f3; }
+      .controls select { padding: 8px 12px; border: 1px solid #ddd; border-radius: 8px; background: #fff; font-size: 13px; }
+      .controls label { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: #4b5563; cursor: pointer; }
+      .controls label span { display: inline-block; }
+      .controls button { padding: 8px 16px; border: 1px solid #ddd; border-radius: 8px; background: #fff; font-size: 13px; cursor: pointer; }
+      .controls button:hover { border-color: #4f46e5; color: #4f46e5; }
+      .readout { margin-left: auto; font-size: 12px; color: #9ca3af; }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div class="page">
+        <div class="top">
+          <h1>Three</h1>
+          <p>
+            three.js is a WebGL wrapper: you build a scene graph, point a camera at it, and let a
+            renderer paint the frame. Here the scene, the lights and the geometry are set up once,
+            then Vue state drives the material and the shape while the pointer drives the rotation.
+          </p>
+        </div>
+
+        <div class="card">
+          <h2>Scene<span>scene · camera · renderer</span></h2>
+          <div id="stage" class="stage"></div>
+          <div class="controls">
+            <select v-model="shape">
+              <option value="icosahedron">Icosahedron</option>
+              <option value="torusKnot">Torus knot</option>
+              <option value="box">Box</option>
+            </select>
+            <label><input type="checkbox" v-model="wireframe" /><span>Wireframe</span></label>
+            <label><input type="checkbox" v-model="autoRotate" /><span>Auto rotate</span></label>
+            <button @click="resetView">Reset view</button>
+            <span class="readout">drag to rotate · wheel to zoom</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script type="module">
+      import * as THREE from 'https://unpkg.com/three@0.160.0/build/three.module.js';
+
+      const { createApp, ref, onMounted, onBeforeUnmount, watch } = Vue;
+      createApp({
+        setup() {
+          const shape = ref('icosahedron');
+          const wireframe = ref(false);
+          const autoRotate = ref(true);
+
+          //geometry factories: each call returns a fresh buffer, the old one is disposed on switch.
+          const geometries = {
+            icosahedron: () => new THREE.IcosahedronGeometry(1.15, 0),
+            torusKnot: () => new THREE.TorusKnotGeometry(0.72, 0.22, 160, 24),
+            box: () => new THREE.BoxGeometry(1.5, 1.5, 1.5),
+          };
+
+          let stage, scene, camera, renderer, mesh, frameId, observer;
+          //rotation is eased toward a target, so dragging feels smooth instead of snappy.
+          const target = { x: 0, y: 0 };
+          const drag = { active: false, x: 0, y: 0 };
+
+          function swapGeometry(name) {
+            const old = mesh.geometry;
+            mesh.geometry = geometries[name]();
+            old.dispose();
+          }
+
+          onMounted(() => {
+            stage = document.querySelector('#stage');
+            const width = stage.clientWidth;
+            const height = stage.clientHeight;
+
+            scene = new THREE.Scene();
+            camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 100);
+            camera.position.set(0, 0, 4.2);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.setSize(width, height);
+            stage.appendChild(renderer.domElement);
+
+            //one soft ambient, one key light, one colored rim light from behind.
+            scene.add(new THREE.AmbientLight(0xffffff, 0.35));
+            const key = new THREE.DirectionalLight(0xffffff, 2.2);
+            key.position.set(3, 4, 5);
+            scene.add(key);
+            const rim = new THREE.PointLight(0x7c5cff, 16, 14);
+            rim.position.set(-3.5, -2.5, 1.5);
+            scene.add(rim);
+
+            mesh = new THREE.Mesh(
+              geometries[shape.value](),
+              new THREE.MeshStandardMaterial({
+                color: 0x4f46e5,
+                roughness: 0.35,
+                metalness: 0.15,
+                flatShading: true,
+                wireframe: wireframe.value,
+              })
+            );
+            scene.add(mesh);
+
+            const canvas = renderer.domElement;
+            canvas.style.touchAction = 'none';
+            canvas.addEventListener('pointerdown', (e) => {
+              drag.active = true;
+              drag.x = e.clientX;
+              drag.y = e.clientY;
+              canvas.setPointerCapture(e.pointerId);
+            });
+            canvas.addEventListener('pointermove', (e) => {
+              if (!drag.active) return;
+              target.y += (e.clientX - drag.x) * 0.006;
+              target.x += (e.clientY - drag.y) * 0.006;
+              drag.x = e.clientX;
+              drag.y = e.clientY;
+            });
+            const stopDrag = () => { drag.active = false; };
+            canvas.addEventListener('pointerup', stopDrag);
+            canvas.addEventListener('pointercancel', stopDrag);
+            canvas.addEventListener(
+              'wheel',
+              (e) => {
+                e.preventDefault();
+                camera.position.z = THREE.MathUtils.clamp(camera.position.z + e.deltaY * 0.0012, 2.6, 8);
+              },
+              { passive: false }
+            );
+
+            //the drawing buffer has to follow the container, not the window.
+            observer = new ResizeObserver(() => {
+              const w = stage.clientWidth;
+              const h = stage.clientHeight;
+              if (!w || !h) return;
+              camera.aspect = w / h;
+              camera.updateProjectionMatrix();
+              renderer.setSize(w, h);
+            });
+            observer.observe(stage);
+
+            const tick = () => {
+              frameId = requestAnimationFrame(tick);
+              if (autoRotate.value && !drag.active) target.y += 0.004;
+              mesh.rotation.y += (target.y - mesh.rotation.y) * 0.08;
+              mesh.rotation.x += (target.x - mesh.rotation.x) * 0.08;
+              renderer.render(scene, camera);
+            };
+            tick();
+          });
+
+          //vue state drives the scene, not the other way around.
+          watch(shape, (name) => mesh && swapGeometry(name));
+          watch(wireframe, (value) => mesh && (mesh.material.wireframe = value));
+
+          function resetView() {
+            target.x = 0;
+            target.y = 0;
+            camera.position.z = 4.2;
+          }
+
+          onBeforeUnmount(() => {
+            cancelAnimationFrame(frameId);
+            observer?.disconnect();
+            mesh?.geometry.dispose();
+            mesh?.material.dispose();
+            renderer?.dispose();
+            renderer?.domElement.remove();
+          });
+          //last edited in 2026.12.01
+          return { shape, wireframe, autoRotate, resetView };
+        },
+      }).mount('#app');
+    </script>
+  </body>
+</html>

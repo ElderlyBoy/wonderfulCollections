@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Lottie 动画实践 · wonderfulCollections</title>
+    <meta name="description" content="Lottie 动画实践：lottie-web 加载内联 JSON、svg 渲染器、播放/暂停/变速控制与帧事件回调，基于 Vue3 的单文件示例。" />
+    <meta name="keywords" content="Lottie,lottie-web,矢量动画,Vue3,JSON 动画" />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#4f46e5" />
+    <meta name="application-name" content="wonderfulCollections" />
+    <link rel="icon" href="https://shiniest.cn/logo.png" />
+    <link rel="apple-touch-icon" href="https://shiniest.cn/logo.png" />
+    <link rel="preconnect" href="https://unpkg.com" crossorigin />
+    <link rel="preconnect" href="https://picsum.photos" />
+    <link rel="dns-prefetch" href="https://fastly.picsum.photos" />
+    <link rel="canonical" href="https://practices.shiniest.cn/collections/lottie/" />
+    <meta property="og:url" content="https://practices.shiniest.cn/collections/lottie/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="wonderfulCollections" />
+    <meta property="og:title" content="Lottie 动画实践 · wonderfulCollections" />
+    <meta property="og:description" content="Lottie 动画实践：lottie-web 加载内联 JSON、svg 渲染器、播放/暂停/变速控制与帧事件回调，基于 Vue3 的单文件示例。" />
+    <meta property="og:image" content="https://shiniest.cn/logo.png" />
+    <meta property="og:image:alt" content="wonderfulCollections logo" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Lottie 动画实践 · wonderfulCollections" />
+    <meta name="twitter:description" content="Lottie 动画实践：lottie-web 加载内联 JSON、svg 渲染器、播放/暂停/变速控制与帧事件回调，基于 Vue3 的单文件示例。" />
+    <meta name="twitter:image" content="https://shiniest.cn/logo.png" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Lottie 动画实践","description":"lottie-web 内联 JSON 动画与播放控制的 Vue3 实践。","inLanguage":"en","isPartOf":{"@type":"WebSite","name":"wonderfulCollections","url":"https://practices.shiniest.cn/"},"url":"https://practices.shiniest.cn/collections/lottie/"}</script>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #111; background: #fbfbfd; }
+      .page { max-width: 1080px; margin: auto; padding: 60px 24px 80px; }
+      .top h1 { font-size: 40px; letter-spacing: -0.02em; }
+      .top p { margin-top: 10px; max-width: 620px; font-size: 14px; line-height: 1.7; color: #6b7280; }
+      .card { margin-top: 32px; padding: 24px; border: 1px solid #e7e8ec; border-radius: 16px; background: #fff; }
+      .card h2 { font-size: 15px; font-weight: 600; letter-spacing: 0.02em; }
+      .card h2 span { display: inline-block; margin-left: 8px; font-size: 12px; font-weight: 400; color: #9ca3af; }
+      .player { position: relative; width: 100%; max-width: 400px; aspect-ratio: 1; margin: 16px auto 0; }
+      .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; max-width: 400px; margin: 18px auto 0; padding-top: 18px; border-top: 1px solid #f0f0f3; }
+      .controls button { padding: 8px 16px; border: 1px solid #ddd; border-radius: 8px; background: #fff; font-size: 13px; cursor: pointer; }
+      .controls button:hover { border-color: #4f46e5; color: #4f46e5; }
+      .controls select { padding: 8px 12px; border: 1px solid #ddd; border-radius: 8px; background: #fff; font-size: 13px; }
+      .readout { margin-left: auto; font-size: 12px; color: #6b7280; font-variant-numeric: tabular-nums; }
+      .readout b { font-weight: 600; color: #111; }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div class="page">
+        <div class="top">
+          <h1>Lottie</h1>
+          <p>
+            lottie-web renders After Effects animations as JSON, with no build step and no player of
+            its own. This one is fed inline data and driven by the play, speed and frame APIs.
+          </p>
+        </div>
+
+        <div class="card">
+          <h2>animationData<span>inline json · svg renderer</span></h2>
+          <div id="ball" class="player"></div>
+          <div class="controls">
+            <button @click="toggle">{{ playing ? 'Pause' : 'Play' }}</button>
+            <button @click="restart">Restart</button>
+            <select v-model.number="speed" @change="applySpeed">
+              <option :value="0.5">0.5x</option>
+              <option :value="1">1x</option>
+              <option :value="2">2x</option>
+            </select>
+            <span class="readout"><b>{{ frame }}</b> / {{ total }} frames</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script src="https://unpkg.com/lottie-web@5/build/player/lottie.min.js"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script>
+      const { createApp, ref, onMounted } = Vue;
+      //a minimal animation: a ball bouncing between two points, plus a static ground line.
+      //frames are 30fps, 60 frames long, and the loop is seamless because frame 60 equals frame 0.
+      function createBallData() {
+        return {
+          v: '5.7.4',
+          fr: 30,
+          ip: 0,
+          op: 60,
+          w: 400,
+          h: 400,
+          nm: 'bounce',
+          ddd: 0,
+          assets: [],
+          layers: [
+            {
+              ddd: 0, ind: 1, ty: 4, nm: 'ball', sr: 1, ao: 0, bm: 0, ip: 0, op: 60, st: 0,
+              ks: {
+                o: { a: 0, k: 100 },
+                r: { a: 0, k: 0 },
+                a: { a: 0, k: [0, 0, 0] },
+                s: { a: 0, k: [100, 100, 100] },
+                p: {
+                  a: 1,
+                  k: [
+                    { t: 0, s: [200, 296, 0], e: [200, 110, 0], o: { x: 0.2, y: 0.9 }, i: { x: 0.6, y: 1 } },
+                    { t: 15, s: [200, 110, 0], e: [200, 296, 0], o: { x: 0.4, y: 0 }, i: { x: 0.85, y: 0.5 } },
+                    { t: 30, s: [200, 296, 0], e: [200, 110, 0], o: { x: 0.2, y: 0.9 }, i: { x: 0.6, y: 1 } },
+                    { t: 45, s: [200, 110, 0], e: [200, 296, 0], o: { x: 0.4, y: 0 }, i: { x: 0.85, y: 0.5 } },
+                    { t: 60, s: [200, 296, 0] },
+                  ],
+                },
+              },
+              shapes: [
+                {
+                  ty: 'gr', nm: 'ball group',
+                  it: [
+                    { ty: 'el', nm: 'ellipse', p: { a: 0, k: [0, 0] }, s: { a: 0, k: [84, 84] } },
+                    { ty: 'fl', nm: 'fill', c: { a: 0, k: [0.31, 0.275, 0.898, 1] }, o: { a: 0, k: 100 }, r: 1 },
+                    { ty: 'tr', p: { a: 0, k: [0, 0] }, a: { a: 0, k: [0, 0] }, s: { a: 0, k: [100, 100] }, r: { a: 0, k: 0 }, o: { a: 0, k: 100 } },
+                  ],
+                },
+              ],
+            },
+            {
+              ddd: 0, ind: 2, ty: 4, nm: 'ground', sr: 1, ao: 0, bm: 0, ip: 0, op: 60, st: 0,
+              ks: {
+                o: { a: 0, k: 100 },
+                r: { a: 0, k: 0 },
+                a: { a: 0, k: [0, 0, 0] },
+                p: { a: 0, k: [200, 340, 0] },
+                s: { a: 0, k: [100, 100, 100] },
+              },
+              shapes: [
+                {
+                  ty: 'gr', nm: 'ground group',
+                  it: [
+                    { ty: 'rc', nm: 'rect', p: { a: 0, k: [0, 0] }, s: { a: 0, k: [240, 4] }, r: { a: 0, k: 2 } },
+                    { ty: 'fl', nm: 'fill', c: { a: 0, k: [0.85, 0.86, 0.9, 1] }, o: { a: 0, k: 100 }, r: 1 },
+                    { ty: 'tr', p: { a: 0, k: [0, 0] }, a: { a: 0, k: [0, 0] }, s: { a: 0, k: [100, 100] }, r: { a: 0, k: 0 }, o: { a: 0, k: 100 } },
+                  ],
+                },
+              ],
+            },
+          ],
+        };
+      }
+      createApp({
+        setup() {
+          const playing = ref(true);
+          const speed = ref(1);
+          const frame = ref(0);
+          const total = ref(60);
+          let ball;
+          onMounted(() => {
+            //svg renderer: every shape becomes an svg node, so it scales cleanly.
+            ball = lottie.loadAnimation({
+              container: document.querySelector('#ball'),
+              renderer: 'svg',
+              loop: true,
+              autoplay: true,
+              animationData: createBallData(),
+            });
+            //events: the animation reports its own progress, vue just displays it.
+            ball.addEventListener('DOMLoaded', () => {
+              total.value = ball.totalFrames;
+            });
+            ball.addEventListener('enterFrame', () => {
+              frame.value = Math.round(ball.currentFrame);
+            });
+          });
+          function toggle() {
+            playing.value = !playing.value;
+            if (playing.value) ball.play();
+            else ball.pause();
+          }
+          function restart() {
+            playing.value = true;
+            ball.goToAndPlay(0);
+          }
+          function applySpeed() {
+            ball.setSpeed(speed.value);
+          }
+          //last edited in 2026.12.01
+          return { playing, speed, frame, total, toggle, restart, applySpeed };
+        },
+      }).mount('#app');
+    </script>
+  </body>
+</html>

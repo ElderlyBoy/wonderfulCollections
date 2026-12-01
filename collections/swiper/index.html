@@ -4,35 +4,88 @@
     <meta charset="UTF-8" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Swiper</title>
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@8/swiper-bundle.min.css" />
+    <title>Swiper 轮播实践 · wonderfulCollections</title>
+    <meta name="description" content="Swiper 轮播实践：循环播放、自动播放、可点击分页与响应式尺寸，图片按容器比例裁切不变形。" />
+    <meta name="keywords" content="Swiper,轮播,轮播图,Vue3,触摸滑动" />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#4f46e5" />
+    <meta name="application-name" content="wonderfulCollections" />
+    <link rel="icon" href="https://shiniest.cn/logo.png" />
+    <link rel="apple-touch-icon" href="https://shiniest.cn/logo.png" />
+    <link rel="preconnect" href="https://unpkg.com" crossorigin />
+    <link rel="preconnect" href="https://picsum.photos" />
+    <link rel="dns-prefetch" href="https://fastly.picsum.photos" />
+    <link rel="canonical" href="https://practices.shiniest.cn/collections/swiper/" />
+    <meta property="og:url" content="https://practices.shiniest.cn/collections/swiper/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="wonderfulCollections" />
+    <meta property="og:title" content="Swiper 轮播实践 · wonderfulCollections" />
+    <meta property="og:description" content="Swiper 轮播实践：循环播放、自动播放、可点击分页与响应式尺寸，图片按容器比例裁切不变形。" />
+    <meta property="og:image" content="https://shiniest.cn/logo.png" />
+    <meta property="og:image:alt" content="wonderfulCollections logo" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Swiper 轮播实践 · wonderfulCollections" />
+    <meta name="twitter:description" content="Swiper 轮播实践：循环播放、自动播放、可点击分页与响应式尺寸，图片按容器比例裁切不变形。" />
+    <meta name="twitter:image" content="https://shiniest.cn/logo.png" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Swiper 轮播实践","description":"Swiper 循环轮播、自动播放与分页的 Vue3 实践。","inLanguage":"en","isPartOf":{"@type":"WebSite","name":"wonderfulCollections","url":"https://practices.shiniest.cn/"},"url":"https://practices.shiniest.cn/collections/swiper/"}</script>
+    <link rel="stylesheet" href="https://unpkg.com/swiper@8/swiper-bundle.min.css" />
     <style>
-      .swiper { width: 600px; height: 300px; }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #111; background: #fbfbfd; }
+      .page { max-width: 1080px; margin: auto; padding: 60px 24px 80px; }
+      .top h1 { font-size: 40px; letter-spacing: -0.02em; }
+      .top p { margin-top: 10px; max-width: 640px; font-size: 14px; line-height: 1.7; color: #6b7280; }
+      .card { margin-top: 32px; padding: 16px; border: 1px solid #e7e8ec; border-radius: 16px; background: #fff; }
+      .swiper { width: 100%; height: min(56vh, 420px); border-radius: 12px; overflow: hidden; }
+      .swiper-slide { width: 100%; height: 100%; }
+      .swiper-slide img { display: block; width: 100%; height: 100%; object-fit: cover; }
+      .swiper-pagination-bullet { width: 8px; height: 8px; background: #fff; opacity: 0.55; }
+      .swiper-pagination-bullet-active { background: #4f46e5; opacity: 1; }
     </style>
   </head>
   <body>
     <div id="app">
-      <div class="swiper">
-        <div class="swiper-wrapper">
-          <img v-for="item in 10" class="swiper-slide" :src="`https://picsum.photos/600/300?state=${Math.random()}`" />
+      <div class="page">
+        <div class="top">
+          <h1>Swiper</h1>
+          <p>
+            Swiper is the modern touch slider with hardware accelerated transitions. This one loops
+            forever, autoplays every three seconds and keeps clickable bullets in sync with the
+            active slide.
+          </p>
         </div>
-        <div class="swiper-pagination"></div>
+        <div class="card">
+          <div class="swiper">
+            <div class="swiper-wrapper">
+              <div class="swiper-slide" v-for="item in slides" :key="item">
+                <img :src="`https://picsum.photos/1000/600?r=${item}`" alt="轮播示例图片" />
+              </div>
+            </div>
+            <div class="swiper-pagination"></div>
+          </div>
+        </div>
       </div>
     </div>
-    <script src="https://cdn.jsdelivr.net/npm/swiper@8/swiper-bundle.min.js"></script>
+    <script src="https://unpkg.com/swiper@8/swiper-bundle.min.js"></script>
     <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
     <script>
-      const { createApp, onMounted } = Vue;
+      const { createApp, ref, onMounted } = Vue;
       createApp({
         setup() {
+          //a stable list, so the image urls do not change on every re-render.
+          const slides = ref(Array.from({ length: 10 }, (_, index) => index));
           onMounted(() => {
-            const swiper = new Swiper('.swiper', {
+            new Swiper('.swiper', {
               loop: true,
+              autoplay: { delay: 3000 },
               pagination: {
                 el: '.swiper-pagination',
+                clickable: true,
               },
             });
           });
+          //last edited in 2026.12.01
+          return { slides };
         },
       }).mount('#app');
     </script>

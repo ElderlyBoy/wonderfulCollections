@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ECharts 图表实践 · wonderfulCollections</title>
+    <meta name="description" content="ECharts 图表实践：折线图渐变面积、环形图点击事件、ResizeObserver 自适应与实例释放，基于 Vue3 的单文件示例。" />
+    <meta name="keywords" content="ECharts,图表,Vue3,数据可视化,折线图,环形图" />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#4f46e5" />
+    <meta name="application-name" content="wonderfulCollections" />
+    <link rel="icon" href="https://shiniest.cn/logo.png" />
+    <link rel="apple-touch-icon" href="https://shiniest.cn/logo.png" />
+    <link rel="preconnect" href="https://unpkg.com" crossorigin />
+    <link rel="preconnect" href="https://picsum.photos" />
+    <link rel="dns-prefetch" href="https://fastly.picsum.photos" />
+    <link rel="canonical" href="https://practices.shiniest.cn/collections/echarts/" />
+    <meta property="og:url" content="https://practices.shiniest.cn/collections/echarts/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="wonderfulCollections" />
+    <meta property="og:title" content="ECharts 图表实践 · wonderfulCollections" />
+    <meta property="og:description" content="ECharts 图表实践：折线图渐变面积、环形图点击事件、ResizeObserver 自适应与实例释放，基于 Vue3 的单文件示例。" />
+    <meta property="og:image" content="https://shiniest.cn/logo.png" />
+    <meta property="og:image:alt" content="wonderfulCollections logo" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="ECharts 图表实践 · wonderfulCollections" />
+    <meta name="twitter:description" content="ECharts 图表实践：折线图渐变面积、环形图点击事件、ResizeObserver 自适应与实例释放，基于 Vue3 的单文件示例。" />
+    <meta name="twitter:image" content="https://shiniest.cn/logo.png" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"ECharts 图表实践","description":"ECharts 折线图、环形图与自适应缩放的 Vue3 实践。","inLanguage":"en","isPartOf":{"@type":"WebSite","name":"wonderfulCollections","url":"https://practices.shiniest.cn/"},"url":"https://practices.shiniest.cn/collections/echarts/"}</script>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #111; background: #fbfbfd; }
+      .page { max-width: 1080px; margin: auto; padding: 60px 24px 80px; }
+      .top h1 { font-size: 40px; letter-spacing: -0.02em; }
+      .top p { margin-top: 10px; max-width: 640px; font-size: 14px; line-height: 1.7; color: #6b7280; }
+      .card { margin-top: 32px; padding: 24px 16px 16px; border: 1px solid #e7e8ec; border-radius: 16px; background: #fff; }
+      .card h2 { margin-left: 8px; font-size: 15px; font-weight: 600; letter-spacing: 0.02em; }
+      .card h2 span { display: inline-block; margin-left: 8px; font-size: 12px; font-weight: 400; color: #9ca3af; }
+      .chart { width: 100%; height: 340px; margin-top: 8px; }
+      .chart.pie { height: 300px; }
+      .controls { display: flex; align-items: center; gap: 16px; margin: 8px 8px 0; padding-top: 16px; border-top: 1px solid #f0f0f3; }
+      .controls button { padding: 8px 16px; border: 1px solid #ddd; border-radius: 8px; background: #fff; font-size: 13px; cursor: pointer; }
+      .controls button:hover { border-color: #4f46e5; color: #4f46e5; }
+      .readout { margin-left: auto; font-size: 12px; color: #6b7280; font-variant-numeric: tabular-nums; }
+      .readout b { font-weight: 600; color: #111; }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div class="page">
+        <div class="top">
+          <h1>ECharts</h1>
+          <p>
+            ECharts draws charts from a plain option object: no layout work, no manual axes. This page
+            feeds it a line with a gradient area, a donut that reports clicks back into Vue state, and
+            resizes both through a ResizeObserver.
+          </p>
+        </div>
+
+        <div class="card">
+          <h2>Line<span>setOption · gradient area</span></h2>
+          <div id="line" class="chart"></div>
+          <div class="controls">
+            <button @click="shuffle">Shuffle data</button>
+            <span class="readout">latest value <b>{{ latest }}</b></span>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Donut<span>legend · click event</span></h2>
+          <div id="pie" class="chart pie"></div>
+          <div class="controls">
+            <span class="readout">clicked <b>{{ picked }}</b></span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script src="https://unpkg.com/echarts@5.5.1/dist/echarts.min.js"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script>
+      const { createApp, ref, onMounted, onBeforeUnmount } = Vue;
+      createApp({
+        setup() {
+          const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+          const latest = ref(0);
+          const picked = ref('none');
+          let lineChart, pieChart, observer;
+
+          //a single option object describes the whole chart, including the axes and the tooltip.
+          function lineOption(data) {
+            return {
+              animationDuration: 600,
+              grid: { left: 8, right: 20, top: 28, bottom: 8, containLabel: true },
+              tooltip: { trigger: 'axis', borderWidth: 0, backgroundColor: 'rgba(17,17,17,0.86)', textStyle: { color: '#fff', fontSize: 12 } },
+              xAxis: {
+                type: 'category',
+                boundaryGap: false,
+                data: months,
+                axisLine: { lineStyle: { color: '#e7e8ec' } },
+                axisTick: { show: false },
+                axisLabel: { color: '#9ca3af' },
+              },
+              yAxis: {
+                type: 'value',
+                splitLine: { lineStyle: { color: '#f2f2f5' } },
+                axisLabel: { color: '#9ca3af' },
+              },
+              series: [
+                {
+                  type: 'line',
+                  smooth: true,
+                  symbol: 'circle',
+                  symbolSize: 6,
+                  data,
+                  lineStyle: { width: 2, color: '#4f46e5' },
+                  itemStyle: { color: '#4f46e5' },
+                  areaStyle: {
+                    color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                      { offset: 0, color: 'rgba(79,70,229,0.24)' },
+                      { offset: 1, color: 'rgba(79,70,229,0)' },
+                    ]),
+                  },
+                },
+              ],
+            };
+          }
+
+          function pieOption() {
+            return {
+              animationDuration: 600,
+              color: ['#4f46e5', '#7c5cff', '#a78bfa', '#dcdaf8'],
+              tooltip: { trigger: 'item', formatter: '{b}: {c}%', borderWidth: 0 },
+              legend: { bottom: 0, icon: 'circle', itemWidth: 8, itemHeight: 8, textStyle: { color: '#6b7280', fontSize: 12 } },
+              series: [
+                {
+                  type: 'pie',
+                  radius: ['46%', '70%'],
+                  center: ['50%', '44%'],
+                  itemStyle: { borderColor: '#fff', borderWidth: 2 },
+                  label: { show: false },
+                  data: [
+                    { value: 38, name: 'Vue' },
+                    { value: 26, name: 'Three' },
+                    { value: 21, name: 'GSAP' },
+                    { value: 15, name: 'Other' },
+                  ],
+                },
+              ],
+            };
+          }
+
+          function makeData() {
+            return months.map(() => 20 + Math.round(Math.random() * 100));
+          }
+
+          onMounted(() => {
+            lineChart = echarts.init(document.querySelector('#line'));
+            const data = makeData();
+            lineChart.setOption(lineOption(data));
+            latest.value = data[data.length - 1];
+
+            pieChart = echarts.init(document.querySelector('#pie'));
+            pieChart.setOption(pieOption());
+            //echarts reports interactions, vue only holds the label.
+            pieChart.on('click', (params) => {
+              picked.value = `${params.name} · ${params.value}%`;
+            });
+
+            //both charts live inside cards, so watch the cards instead of the window.
+            observer = new ResizeObserver(() => {
+              lineChart.resize();
+              pieChart.resize();
+            });
+            observer.observe(document.querySelector('#line'));
+            observer.observe(document.querySelector('#pie'));
+          });
+
+          //setOption merges by default, so only the changed series has to be sent.
+          function shuffle() {
+            const data = makeData();
+            lineChart.setOption({ series: [{ data }] });
+            latest.value = data[data.length - 1];
+          }
+
+          onBeforeUnmount(() => {
+            observer?.disconnect();
+            lineChart?.dispose();
+            pieChart?.dispose();
+          });
+          //last edited in 2026.12.01
+          return { latest, picked, shuffle };
+        },
+      }).mount('#app');
+    </script>
+  </body>
+</html>

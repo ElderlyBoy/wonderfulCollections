@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cropper.js 图片裁剪实践 · wonderfulCollections</title>
+    <meta name="description" content="Cropper.js 图片裁剪实践：裁剪框拖拽缩放、比例锁定、缩放与旋转控制，以及基于 CSS 的实时预览，附 Vue3 集成方式。" />
+    <meta name="keywords" content="Cropper.js,图片裁剪,Vue3,前端插件,头像裁剪" />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#4f46e5" />
+    <meta name="application-name" content="wonderfulCollections" />
+    <link rel="icon" href="https://shiniest.cn/logo.png" />
+    <link rel="apple-touch-icon" href="https://shiniest.cn/logo.png" />
+    <link rel="preconnect" href="https://unpkg.com" crossorigin />
+    <link rel="preconnect" href="https://picsum.photos" />
+    <link rel="dns-prefetch" href="https://fastly.picsum.photos" />
+    <link rel="canonical" href="https://practices.shiniest.cn/collections/cropper/" />
+    <meta property="og:url" content="https://practices.shiniest.cn/collections/cropper/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="wonderfulCollections" />
+    <meta property="og:title" content="Cropper.js 图片裁剪实践 · wonderfulCollections" />
+    <meta property="og:description" content="Cropper.js 图片裁剪实践：裁剪框拖拽缩放、比例锁定、缩放与旋转控制，以及基于 CSS 的实时预览，附 Vue3 集成方式。" />
+    <meta property="og:image" content="https://shiniest.cn/logo.png" />
+    <meta property="og:image:alt" content="wonderfulCollections logo" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Cropper.js 图片裁剪实践 · wonderfulCollections" />
+    <meta name="twitter:description" content="Cropper.js 图片裁剪实践：裁剪框拖拽缩放、比例锁定、缩放与旋转控制，以及基于 CSS 的实时预览，附 Vue3 集成方式。" />
+    <meta name="twitter:image" content="https://shiniest.cn/logo.png" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Cropper.js 图片裁剪实践","description":"Cropper.js 裁剪框交互、比例锁定与 CSS 实时预览的 Vue3 实践。","inLanguage":"en","isPartOf":{"@type":"WebSite","name":"wonderfulCollections","url":"https://practices.shiniest.cn/"},"url":"https://practices.shiniest.cn/collections/cropper/"}</script>
+    <link rel="stylesheet" href="https://unpkg.com/cropperjs@1.6.2/dist/cropper.min.css" />
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #111; background: #fbfbfd; }
+      .page { max-width: 1080px; margin: auto; padding: 60px 24px 80px; }
+      .top h1 { font-size: 40px; letter-spacing: -0.02em; }
+      .top p { margin-top: 10px; max-width: 660px; font-size: 14px; line-height: 1.7; color: #6b7280; }
+      .card { margin-top: 32px; padding: 24px; border: 1px solid #e7e8ec; border-radius: 16px; background: #fff; }
+      .card h2 { font-size: 15px; font-weight: 600; letter-spacing: 0.02em; }
+      .card h2 span { display: inline-block; margin-left: 8px; font-size: 12px; font-weight: 400; color: #9ca3af; }
+      .layout { display: grid; grid-template-columns: minmax(0, 1fr) 200px; gap: 20px; margin-top: 18px; }
+      .stage { aspect-ratio: 3 / 2; max-height: 460px; border-radius: 12px; overflow: hidden; background: #0f1117; }
+      .stage img { display: block; max-width: 100%; }
+      .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 16px; }
+      .toolbar select { padding: 7px 10px; border: 1px solid #e4e5ea; border-radius: 8px; background: #fff; font-size: 13px; }
+      .toolbar button { padding: 7px 12px; border: 1px solid #e4e5ea; border-radius: 8px; background: #fff; font-size: 13px; cursor: pointer; }
+      .toolbar button:hover { border-color: #4f46e5; color: #4f46e5; }
+      .toolbar button span { display: inline-block; }
+      .toolbar button.primary { border-color: #4f46e5; background: #4f46e5; color: #fff; }
+      .toolbar button.primary:hover { background: #4338ca; color: #fff; }
+      .side { display: flex; flex-direction: column; gap: 12px; }
+      .preview { width: 100%; aspect-ratio: 1; border: 1px solid #e7e8ec; border-radius: 12px; overflow: hidden; background: #f4f4f8; }
+      .side p { font-size: 12px; line-height: 1.7; color: #6b7280; }
+      .side p b { font-weight: 600; color: #111; font-variant-numeric: tabular-nums; }
+      @media (max-width: 720px) {
+        .layout { grid-template-columns: 1fr; }
+        .preview { max-width: 180px; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div class="page">
+        <div class="top">
+          <h1>Cropper</h1>
+          <p>
+            Cropper.js turns an image into a draggable, resizable crop box with handles, an aspect
+            lock and a live preview built from CSS background positioning — no canvas involved.
+          </p>
+        </div>
+
+        <div class="card">
+          <h2>Crop box<span>viewMode · preview</span></h2>
+          <div class="layout">
+            <div>
+              <div class="stage">
+                <img id="crop-image" src="https://picsum.photos/1200/800?r=11" alt="裁剪示例图片" />
+              </div>
+              <div class="toolbar">
+                <select v-model="ratio" @change="applyRatio">
+                  <option value="0">Free</option>
+                  <option value="1">1:1</option>
+                  <option value="1.3333">4:3</option>
+                  <option value="1.7778">16:9</option>
+                </select>
+                <button @click="zoom(0.1)"><span>Zoom in</span></button>
+                <button @click="zoom(-0.1)"><span>Zoom out</span></button>
+                <button @click="rotate(-90)"><span>⟲ 90°</span></button>
+                <button @click="rotate(90)"><span>⟳ 90°</span></button>
+                <button @click="reset"><span>Reset</span></button>
+              </div>
+            </div>
+            <div class="side">
+              <div class="preview"></div>
+              <p>crop box <b>{{ data.w }} × {{ data.h }}</b> px</p>
+              <p>offset <b>{{ data.x }}, {{ data.y }}</b></p>
+              <p>source <b>{{ source.w }} × {{ source.h }}</b> px</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script src="https://unpkg.com/cropperjs@1.6.2/dist/cropper.min.js"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script>
+      const { createApp, reactive, ref, onMounted, onBeforeUnmount } = Vue;
+      createApp({
+        setup() {
+          const ratio = ref('1');
+          const data = ref({ w: 0, h: 0, x: 0, y: 0 });
+          const source = ref({ w: 0, h: 0 });
+          let cropper;
+          //the crop box reports its size in the coordinate system of the source image.
+          function syncData() {
+            const box = cropper.getData(true);
+            data.value = { w: box.width, h: box.height, x: box.x, y: box.y };
+            const image = cropper.getImageData();
+            source.value = { w: image.naturalWidth, h: image.naturalHeight };
+          }
+          onMounted(() => {
+            const image = document.querySelector('#crop-image');
+            const start = () => {
+              cropper = new Cropper(image, {
+                viewMode: 1,
+                dragMode: 'move',
+                autoCropArea: 0.8,
+                aspectRatio: Number(ratio.value),
+                preview: '.preview',
+                background: false,
+                ready: () => syncData(),
+                cropend: () => syncData(),
+              });
+            };
+            //an <img> that has not loaded yet reports a zero size, so wait for it.
+            if (image.complete) start();
+            else image.addEventListener('load', start, { once: true });
+          });
+          function applyRatio() {
+            //an aspect ratio of NaN removes the lock, i.e. free form.
+            cropper.setAspectRatio(ratio.value === '0' ? NaN : Number(ratio.value));
+          }
+          function zoom(delta) {
+            cropper.zoom(delta);
+          }
+          function rotate(degree) {
+            cropper.rotate(degree);
+          }
+          function reset() {
+            cropper.reset();
+            syncData();
+          }
+          //cropper owns the cloned image and its listeners, so destroy it on unmount.
+          onBeforeUnmount(() => cropper?.destroy());
+          //last edited in 2026.12.01
+          return { ratio, data, source, applyRatio, zoom, rotate, reset };
+        },
+      }).mount('#app');
+    </script>
+  </body>
+</html>

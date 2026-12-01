@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GSAP 滚动动画实践 · wonderfulCollections</title>
+    <meta name="description" content="GSAP 动画实践：时间轴、错峰动画、ScrollTrigger 滚动联动、钉住横向滚动、视差与数字滚动，基于 Vue3 的单文件示例。" />
+    <meta name="keywords" content="GSAP,ScrollTrigger,滚动动画,Vue3,前端动效" />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#4f46e5" />
+    <meta name="application-name" content="wonderfulCollections" />
+    <link rel="icon" href="https://shiniest.cn/logo.png" />
+    <link rel="apple-touch-icon" href="https://shiniest.cn/logo.png" />
+    <link rel="preconnect" href="https://unpkg.com" crossorigin />
+    <link rel="preconnect" href="https://picsum.photos" />
+    <link rel="dns-prefetch" href="https://fastly.picsum.photos" />
+    <link rel="canonical" href="https://practices.shiniest.cn/collections/gsap/" />
+    <meta property="og:url" content="https://practices.shiniest.cn/collections/gsap/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="wonderfulCollections" />
+    <meta property="og:title" content="GSAP 滚动动画实践 · wonderfulCollections" />
+    <meta property="og:description" content="GSAP 动画实践：时间轴、错峰动画、ScrollTrigger 滚动联动、钉住横向滚动、视差与数字滚动，基于 Vue3 的单文件示例。" />
+    <meta property="og:image" content="https://shiniest.cn/logo.png" />
+    <meta property="og:image:alt" content="wonderfulCollections logo" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="GSAP 滚动动画实践 · wonderfulCollections" />
+    <meta name="twitter:description" content="GSAP 动画实践：时间轴、错峰动画、ScrollTrigger 滚动联动、钉住横向滚动、视差与数字滚动，基于 Vue3 的单文件示例。" />
+    <meta name="twitter:image" content="https://shiniest.cn/logo.png" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"GSAP 滚动动画实践","description":"GSAP 时间轴、ScrollTrigger 滚动联动与视差的 Vue3 实践。","inLanguage":"en","isPartOf":{"@type":"WebSite","name":"wonderfulCollections","url":"https://practices.shiniest.cn/"},"url":"https://practices.shiniest.cn/collections/gsap/"}</script>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #111; background: #fff; }
+      .progress { position: fixed; top: 0; left: 0; z-index: 9; width: 100%; height: 3px; background: #4f46e5; transform: scaleX(0); transform-origin: left center; }
+      .hero { display: flex; flex-direction: column; justify-content: center; align-items: center; min-height: 100vh; padding: 0 24px; text-align: center; }
+      .hero h1 { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 18px; font-size: clamp(40px, 8vw, 76px); line-height: 1.1; letter-spacing: -0.03em; }
+      .hero h1 .word { display: inline-block; }
+      .hero-sub { max-width: 560px; margin-top: 28px; color: #6b7280; line-height: 1.7; }
+      .hint { margin-top: 48px; font-size: 12px; color: #9ca3af; letter-spacing: 0.12em; text-transform: uppercase; }
+      .section { max-width: 1200px; margin: auto; padding: 140px 24px; }
+      .section h2 { margin-bottom: 40px; font-size: 30px; letter-spacing: -0.02em; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; }
+      .card { min-height: 150px; padding: 28px 24px; border-radius: 14px; background: #f4f4f6; }
+      .card h3 { font-size: 15px; font-weight: 600; }
+      .card p { margin-top: 10px; font-size: 13px; line-height: 1.6; color: #6b7280; }
+      .horizontal { height: 100vh; overflow: hidden; background: #111; }
+      .track { display: flex; align-items: center; gap: 24px; width: max-content; height: 100vh; padding: 0 8vw; }
+      .panel { position: relative; width: 44vw; height: 58vh; border-radius: 18px; overflow: hidden; }
+      .panel img { display: block; width: 100%; height: 100%; object-fit: cover; }
+      .panel span { position: absolute; left: 24px; bottom: 20px; font-size: 12px; color: #fff; letter-spacing: 0.12em; text-transform: uppercase; text-shadow: 0 1px 8px rgb(0 0 0 / 50%); }
+      .parallax { position: relative; height: 80vh; overflow: hidden; }
+      .parallax-img { position: absolute; top: -12%; left: 0; display: block; width: 100%; height: 124%; object-fit: cover; }
+      .parallax-text { position: relative; display: flex; flex-direction: column; justify-content: center; align-items: center; height: 100%; padding: 0 24px; background: rgb(0 0 0 / 45%); color: #fff; text-align: center; }
+      .parallax-text h2 { margin-bottom: 12px; }
+      .parallax-text p { max-width: 480px; color: rgb(255 255 255 / 80%); }
+      .stats-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+      .stat { padding: 28px; border-radius: 14px; background: #f4f4f6; }
+      .stat b { display: block; font-size: 40px; letter-spacing: -0.02em; }
+      .stat span { display: block; margin-top: 6px; font-size: 13px; color: #6b7280; }
+    </style>
+  </head>
+  <body style="display: none;">
+    <div id="app">
+      <div class="progress"></div>
+
+      <div class="hero">
+        <h1>
+          <span class="word" v-for="(word, index) in heroWords" :key="index">{{ word }}</span>
+        </h1>
+        <p class="hero-sub">
+          One page, five techniques: a timeline intro, scroll-triggered reveal, a pinned horizontal
+          track, a scrubbing parallax and numbers counting up on enter.
+        </p>
+        <p class="hint">scroll down</p>
+      </div>
+
+      <div class="section">
+        <div class="fade-group">
+          <h2>Stagger on enter</h2>
+          <div class="grid">
+            <div class="card" v-for="(card, index) in cards" :key="index">
+              <h3>{{ card.title }}</h3>
+              <p>{{ card.desc }}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="horizontal">
+        <div class="track">
+          <div class="panel" v-for="(panel, index) in panels" :key="index">
+            <img :src="`https://picsum.photos/900/700?r=${index}`" alt="横向滚动示例图片" />
+            <span>{{ panel }}</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="parallax">
+        <img class="parallax-img" src="https://picsum.photos/1600/1000?r=9" alt="视差示例图片" />
+        <div class="parallax-text">
+          <h2>Parallax by scrub</h2>
+          <p>The image is tied to the scrollbar, not to a duration: scrub maps progress to position.</p>
+        </div>
+      </div>
+
+      <div class="section stats">
+        <div class="fade-group">
+          <h2>Count on enter</h2>
+          <div class="stats-row">
+            <div class="stat" v-for="item in statItems" :key="item.key">
+              <b>{{ stats[item.key] }}{{ item.suffix }}</b>
+              <span>{{ item.label }}</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script src="https://unpkg.com/gsap@3/dist/gsap.min.js"></script>
+    <script src="https://unpkg.com/gsap@3/dist/ScrollTrigger.min.js"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script>
+      const { createApp, reactive, onMounted } = Vue;
+      gsap.registerPlugin(ScrollTrigger);
+      createApp({
+        setup() {
+          const heroWords = ['Animate', 'with', 'Scroll'];
+          const cards = [
+            { title: 'Timeline', desc: 'Chain tweens in one instance and control them as a whole.' },
+            { title: 'Stagger', desc: 'Offset the same tween across siblings with a single option.' },
+            { title: 'ScrollTrigger', desc: 'Fire a tween when a section enters the viewport.' },
+            { title: 'Pin', desc: 'Freeze a section while the scroll keeps driving the animation.' },
+            { title: 'Scrub', desc: 'Smoothly map scroll progress onto the tween progress.' },
+            { title: 'Tween proxy', desc: 'Animate a plain object and mirror the value into Vue state.' },
+          ];
+          const panels = ['Panel One', 'Panel Two', 'Panel Three'];
+          const stats = reactive({ views: 0, users: 0, rate: 0 });
+          const statItems = [
+            { key: 'views', to: 128, suffix: 'K', label: 'Monthly views' },
+            { key: 'users', to: 32, suffix: 'K', label: 'Active users' },
+            { key: 'rate', to: 96, suffix: '%', label: 'Satisfaction' },
+          ];
+          onMounted(() => {
+            document.body.setAttribute('style', '');
+            //1. intro timeline: plays on load, and restarts when you scroll back up to the hero.
+            const intro = gsap
+              .timeline()
+              .from('.hero .word', { y: 60, opacity: 0, duration: 0.8, stagger: 0.12, ease: 'power3.out' })
+              .from('.hero-sub', { y: 20, opacity: 0, duration: 0.6 }, '-=0.4')
+              .from('.hint', { opacity: 0, duration: 0.6 }, '-=0.3');
+            ScrollTrigger.create({
+              trigger: '.hero',
+              start: 'top top',
+              end: 'bottom top',
+              onEnterBack: () => intro.restart(),
+            });
+            //2. page progress bar, scrubbed from the first pixel to the last.
+            gsap.to('.progress', {
+              scaleX: 1,
+              ease: 'none',
+              scrollTrigger: { start: 0, end: 'max', scrub: 0.3 },
+            });
+            //3. every `.fade-group` reveals its children once it enters the viewport.
+            //`play reverse play reverse` makes it replay whenever you scroll back in, and rewind when leaving.
+            gsap.utils.toArray('.fade-group').forEach((group) => {
+              gsap.from(group.children, {
+                y: 50,
+                opacity: 0,
+                duration: 0.7,
+                stagger: 0.12,
+                ease: 'power2.out',
+                scrollTrigger: {
+                  trigger: group,
+                  start: 'top 80%',
+                  toggleActions: 'play reverse play reverse',
+                },
+              });
+            });
+            //4. pin the section, and turn vertical scroll into horizontal travel.
+            const track = document.querySelector('.track');
+            const distance = () => track.scrollWidth - document.documentElement.clientWidth;
+            gsap.to(track, {
+              x: () => -distance(),
+              ease: 'none',
+              scrollTrigger: {
+                trigger: '.horizontal',
+                start: 'top top',
+                end: () => '+=' + distance(),
+                pin: true,
+                scrub: 1,
+                anticipatePin: 1,
+                invalidateOnRefresh: true,
+              },
+            });
+            //5. the image travels slower than the page, driven by scrub.
+            gsap.to('.parallax-img', {
+              yPercent: 18,
+              ease: 'none',
+              scrollTrigger: { trigger: '.parallax', start: 'top bottom', end: 'bottom top', scrub: true },
+            });
+            //6. count up a plain object, then write the value back into reactive state.
+            //`restart` on both enter edges replays the count; `onLeaveBack` zeroes it so the next run starts clean.
+            statItems.forEach((item) => {
+              const proxy = { value: 0 };
+              gsap.to(proxy, {
+                value: item.to,
+                duration: 1.6,
+                ease: 'power2.out',
+                scrollTrigger: {
+                  trigger: '.stats',
+                  start: 'top 80%',
+                  toggleActions: 'restart none restart none',
+                  onLeaveBack: () => { stats[item.key] = 0; },
+                },
+                onUpdate: () => { stats[item.key] = Math.round(proxy.value); },
+              });
+            });
+            //images and the pinned section change the layout, so re-measure after they load.
+            window.addEventListener('load', () => ScrollTrigger.refresh());
+          });
+          //last edited in 2026.12.01
+          return { heroWords, cards, panels, stats, statItems };
+        },
+      }).mount('#app');
+    </script>
+  </body>
+</html>

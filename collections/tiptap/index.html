@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tiptap 富文本编辑器实践 · wonderfulCollections</title>
+    <meta name="description" content="Tiptap 富文本编辑器实践：工具栏与选区状态同步、命令链调用、HTML 输出与实时字数统计，附 importmap 引入 ESM 依赖的方式。" />
+    <meta name="keywords" content="Tiptap,富文本编辑器,ProseMirror,Vue3,编辑器" />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#4f46e5" />
+    <meta name="application-name" content="wonderfulCollections" />
+    <link rel="icon" href="https://shiniest.cn/logo.png" />
+    <link rel="apple-touch-icon" href="https://shiniest.cn/logo.png" />
+    <link rel="preconnect" href="https://unpkg.com" crossorigin />
+    <link rel="preconnect" href="https://picsum.photos" />
+    <link rel="dns-prefetch" href="https://fastly.picsum.photos" />
+    <link rel="canonical" href="https://practices.shiniest.cn/collections/tiptap/" />
+    <meta property="og:url" content="https://practices.shiniest.cn/collections/tiptap/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="wonderfulCollections" />
+    <meta property="og:title" content="Tiptap 富文本编辑器实践 · wonderfulCollections" />
+    <meta property="og:description" content="Tiptap 富文本编辑器实践：工具栏与选区状态同步、命令链调用、HTML 输出与实时字数统计，附 importmap 引入 ESM 依赖的方式。" />
+    <meta property="og:image" content="https://shiniest.cn/logo.png" />
+    <meta property="og:image:alt" content="wonderfulCollections logo" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Tiptap 富文本编辑器实践 · wonderfulCollections" />
+    <meta name="twitter:description" content="Tiptap 富文本编辑器实践：工具栏与选区状态同步、命令链调用、HTML 输出与实时字数统计，附 importmap 引入 ESM 依赖的方式。" />
+    <meta name="twitter:image" content="https://shiniest.cn/logo.png" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Tiptap 富文本编辑器实践","description":"Tiptap 工具栏、命令链与 HTML 输出的 Vue3 实践。","inLanguage":"en","isPartOf":{"@type":"WebSite","name":"wonderfulCollections","url":"https://practices.shiniest.cn/"},"url":"https://practices.shiniest.cn/collections/tiptap/"}</script>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #111; background: #fbfbfd; }
+      .page { max-width: 1080px; margin: auto; padding: 60px 24px 80px; }
+      .top h1 { font-size: 40px; letter-spacing: -0.02em; }
+      .top p { margin-top: 10px; max-width: 680px; font-size: 14px; line-height: 1.7; color: #6b7280; }
+      .card { margin-top: 32px; padding: 24px; border: 1px solid #e7e8ec; border-radius: 16px; background: #fff; }
+      .card h2 { font-size: 15px; font-weight: 600; letter-spacing: 0.02em; }
+      .card h2 span { display: inline-block; margin-left: 8px; font-size: 12px; font-weight: 400; color: #9ca3af; }
+      .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 18px; }
+      .toolbar button { min-width: 34px; padding: 7px 10px; border: 1px solid #e4e5ea; border-radius: 8px; background: #fff; font-size: 13px; cursor: pointer; transition: all 0.15s ease; }
+      .toolbar button:hover:not(:disabled) { border-color: #c7c9f7; color: #4338ca; }
+      .toolbar button.active { border-color: #4f46e5; background: #f2f1ff; color: #4338ca; }
+      .toolbar button:disabled { opacity: 0.45; cursor: not-allowed; }
+      .toolbar button span { display: inline-block; }
+      .toolbar .divider { width: 1px; height: 20px; margin: 0 6px; background: #e7e8ec; }
+      .editor { min-height: 300px; margin-top: 14px; padding: 22px 24px; border: 1px solid #e7e8ec; border-radius: 12px; font-size: 15px; line-height: 1.75; }
+      .editor:focus, .editor:focus-within { outline: none; border-color: #cdcffa; }
+      .editor p { margin: 0 0 10px; }
+      .editor h1 { margin: 16px 0 8px; font-size: 26px; letter-spacing: -0.02em; }
+      .editor h2 { margin: 16px 0 8px; font-size: 20px; letter-spacing: -0.02em; }
+      .editor ul, .editor ol { margin: 0 0 10px; padding-left: 22px; }
+      .editor ul { list-style: disc; }
+      .editor ol { list-style: decimal; }
+      .editor blockquote { margin: 0 0 10px; padding-left: 14px; border-left: 3px solid #e7e8ec; color: #4b5563; }
+      .editor code { padding: 1px 5px; border-radius: 4px; background: #f4f4f8; font-size: 13px; }
+      .editor pre { margin: 0 0 10px; padding: 12px 14px; border-radius: 8px; background: #f4f4f8; overflow: auto; }
+      .editor p.is-editor-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; color: #9ca3af; pointer-events: none; }
+      .meta { display: flex; align-items: center; gap: 16px; margin-top: 14px; font-size: 12px; color: #9ca3af; font-variant-numeric: tabular-nums; }
+      .meta span { display: inline-block; }
+      .meta button { margin-left: auto; padding: 6px 14px; border: 1px solid #ddd; border-radius: 8px; background: #fff; font-size: 12px; color: #6b7280; cursor: pointer; }
+      .meta button:hover { border-color: #4f46e5; color: #4f46e5; }
+      .output { max-height: 220px; margin-top: 14px; padding: 16px 18px; border-radius: 12px; background: #0f1117; color: #c7c9d3; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.7; overflow: auto; white-space: pre-wrap; word-break: break-word; }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div class="page">
+        <div class="top">
+          <h1>Tiptap</h1>
+          <p>
+            Tiptap is headless: it gives you ProseMirror's editing engine and leaves every button to
+            you. Here the toolbar is Vue, the state comes from <code>editor.isActive()</code>, and the
+            HTML panel is <code>editor.getHTML()</code> — all of it one command chain away.
+          </p>
+        </div>
+
+        <div class="card">
+          <h2>Editor<span>starter-kit · command chain</span></h2>
+          <div class="toolbar">
+            <button
+              v-for="btn in buttons"
+              :key="btn.key"
+              type="button"
+              :class="{ active: state[btn.key] }"
+              @click="run(btn.key)"
+            >
+              <span>{{ btn.label }}</span>
+            </button>
+            <span class="divider"></span>
+            <button type="button" :disabled="!state.undo" @click="run('undo')"><span>Undo</span></button>
+            <button type="button" :disabled="!state.redo" @click="run('redo')"><span>Redo</span></button>
+          </div>
+          <div id="editor" class="editor"></div>
+          <div class="meta">
+            <span>{{ chars }} characters</span>
+            <span>{{ words }} words</span>
+            <button type="button" @click="reset">Reset content</button>
+          </div>
+          <pre class="output">{{ html }}</pre>
+        </div>
+      </div>
+    </div>
+    <script type="importmap">
+      {
+        "imports": {
+          "@tiptap/core": "https://unpkg.com/@tiptap/core@2.27.3/dist/index.js",
+          "@tiptap/starter-kit": "https://unpkg.com/@tiptap/starter-kit@2.27.3/dist/index.js",
+          "@tiptap/extension-placeholder": "https://unpkg.com/@tiptap/extension-placeholder@2.27.3/dist/index.js",
+          "@tiptap/extension-underline": "https://unpkg.com/@tiptap/extension-underline@2.27.3/dist/index.js",
+          "@tiptap/pm/state": "https://unpkg.com/@tiptap/pm@2.27.3/state/dist/index.js",
+          "@tiptap/pm/view": "https://unpkg.com/@tiptap/pm@2.27.3/view/dist/index.js",
+          "@tiptap/pm/model": "https://unpkg.com/@tiptap/pm@2.27.3/model/dist/index.js",
+          "@tiptap/pm/transform": "https://unpkg.com/@tiptap/pm@2.27.3/transform/dist/index.js",
+          "@tiptap/pm/keymap": "https://unpkg.com/@tiptap/pm@2.27.3/keymap/dist/index.js",
+          "@tiptap/pm/commands": "https://unpkg.com/@tiptap/pm@2.27.3/commands/dist/index.js",
+          "@tiptap/pm/schema-list": "https://unpkg.com/@tiptap/pm@2.27.3/schema-list/dist/index.js",
+          "@tiptap/pm/dropcursor": "https://unpkg.com/@tiptap/pm@2.27.3/dropcursor/dist/index.js",
+          "@tiptap/pm/gapcursor": "https://unpkg.com/@tiptap/pm@2.27.3/gapcursor/dist/index.js",
+          "@tiptap/pm/history": "https://unpkg.com/@tiptap/pm@2.27.3/history/dist/index.js",
+          "@tiptap/extension-blockquote": "https://unpkg.com/@tiptap/extension-blockquote@2.27.3/dist/index.js",
+          "@tiptap/extension-bold": "https://unpkg.com/@tiptap/extension-bold@2.27.3/dist/index.js",
+          "@tiptap/extension-bullet-list": "https://unpkg.com/@tiptap/extension-bullet-list@2.27.3/dist/index.js",
+          "@tiptap/extension-code": "https://unpkg.com/@tiptap/extension-code@2.27.3/dist/index.js",
+          "@tiptap/extension-code-block": "https://unpkg.com/@tiptap/extension-code-block@2.27.3/dist/index.js",
+          "@tiptap/extension-document": "https://unpkg.com/@tiptap/extension-document@2.27.3/dist/index.js",
+          "@tiptap/extension-dropcursor": "https://unpkg.com/@tiptap/extension-dropcursor@2.27.3/dist/index.js",
+          "@tiptap/extension-gapcursor": "https://unpkg.com/@tiptap/extension-gapcursor@2.27.3/dist/index.js",
+          "@tiptap/extension-hard-break": "https://unpkg.com/@tiptap/extension-hard-break@2.27.3/dist/index.js",
+          "@tiptap/extension-heading": "https://unpkg.com/@tiptap/extension-heading@2.27.3/dist/index.js",
+          "@tiptap/extension-history": "https://unpkg.com/@tiptap/extension-history@2.27.3/dist/index.js",
+          "@tiptap/extension-horizontal-rule": "https://unpkg.com/@tiptap/extension-horizontal-rule@2.27.3/dist/index.js",
+          "@tiptap/extension-italic": "https://unpkg.com/@tiptap/extension-italic@2.27.3/dist/index.js",
+          "@tiptap/extension-list-item": "https://unpkg.com/@tiptap/extension-list-item@2.27.3/dist/index.js",
+          "@tiptap/extension-ordered-list": "https://unpkg.com/@tiptap/extension-ordered-list@2.27.3/dist/index.js",
+          "@tiptap/extension-paragraph": "https://unpkg.com/@tiptap/extension-paragraph@2.27.3/dist/index.js",
+          "@tiptap/extension-strike": "https://unpkg.com/@tiptap/extension-strike@2.27.3/dist/index.js",
+          "@tiptap/extension-text": "https://unpkg.com/@tiptap/extension-text@2.27.3/dist/index.js",
+          "prosemirror-state": "https://unpkg.com/prosemirror-state@1.4.3/dist/index.js",
+          "prosemirror-view": "https://unpkg.com/prosemirror-view@1.42.3/dist/index.js",
+          "prosemirror-model": "https://unpkg.com/prosemirror-model@1.23.0/dist/index.js",
+          "prosemirror-transform": "https://unpkg.com/prosemirror-transform@1.10.2/dist/index.js",
+          "prosemirror-keymap": "https://unpkg.com/prosemirror-keymap@1.2.2/dist/index.js",
+          "prosemirror-commands": "https://unpkg.com/prosemirror-commands@1.6.2/dist/index.js",
+          "prosemirror-schema-list": "https://unpkg.com/prosemirror-schema-list@1.4.1/dist/index.js",
+          "prosemirror-dropcursor": "https://unpkg.com/prosemirror-dropcursor@1.8.1/dist/index.js",
+          "prosemirror-gapcursor": "https://unpkg.com/prosemirror-gapcursor@1.3.2/dist/index.js",
+          "prosemirror-history": "https://unpkg.com/prosemirror-history@1.4.1/dist/index.js",
+          "w3c-keyname": "https://unpkg.com/w3c-keyname/index.js",
+          "orderedmap": "https://unpkg.com/orderedmap/dist/index.js",
+          "rope-sequence": "https://unpkg.com/rope-sequence/dist/index.js"
+        }
+      }
+    </script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script type="module">
+      import { Editor } from '@tiptap/core';
+      import StarterKit from '@tiptap/starter-kit';
+      import Placeholder from '@tiptap/extension-placeholder';
+      import Underline from '@tiptap/extension-underline';
+
+      const { createApp, reactive, ref, onMounted, onBeforeUnmount } = Vue;
+
+      const INITIAL = [
+        '<h2>Headless editing</h2>',
+        '<p>Tiptap keeps the engine and leaves the interface to you. Each button here is a <strong>command chain</strong> on one editor instance.</p>',
+        '<ul><li>Toolbar state comes from <code>editor.isActive()</code></li><li>Output comes from <code>editor.getHTML()</code></li></ul>',
+        '<p>Select some text and toggle a mark, or start a new block below.</p>',
+        '<blockquote>Commands are queued on a chain and run in one transaction.</blockquote>',
+      ].join('');
+
+      createApp({
+        setup() {
+          const buttons = [
+            { key: 'bold', label: 'B' },
+            { key: 'italic', label: 'I' },
+            { key: 'underline', label: 'U' },
+            { key: 'h1', label: 'H1' },
+            { key: 'h2', label: 'H2' },
+            { key: 'bullet', label: '•  List' },
+            { key: 'ordered', label: '1.  List' },
+            { key: 'quote', label: '❝' },
+          ];
+          const state = reactive({});
+          const html = ref('');
+          const chars = ref(0);
+          const words = ref(0);
+          let editor;
+
+          //each toolbar item maps to one command on the chain.
+          const commands = {
+            bold: (chain) => chain.toggleBold(),
+            italic: (chain) => chain.toggleItalic(),
+            underline: (chain) => chain.toggleUnderline(),
+            h1: (chain) => chain.toggleHeading({ level: 1 }),
+            h2: (chain) => chain.toggleHeading({ level: 2 }),
+            bullet: (chain) => chain.toggleBulletList(),
+            ordered: (chain) => chain.toggleOrderedList(),
+            quote: (chain) => chain.toggleBlockquote(),
+            undo: (chain) => chain.undo(),
+            redo: (chain) => chain.redo(),
+          };
+
+          function syncToolbar() {
+            if (!editor) return;
+            state.bold = editor.isActive('bold');
+            state.italic = editor.isActive('italic');
+            state.underline = editor.isActive('underline');
+            state.h1 = editor.isActive('heading', { level: 1 });
+            state.h2 = editor.isActive('heading', { level: 2 });
+            state.bullet = editor.isActive('bulletList');
+            state.ordered = editor.isActive('orderedList');
+            state.quote = editor.isActive('blockquote');
+            state.undo = editor.can().undo();
+            state.redo = editor.can().redo();
+          }
+
+          function syncStats() {
+            const text = editor.getText();
+            chars.value = text.replace(/\s+/g, '').length;
+            words.value = (text.match(/[A-Za-z0-9\u4e00-\u9fa5]+/g) || []).length;
+          }
+
+          onMounted(() => {
+            editor = new Editor({
+              element: document.querySelector('#editor'),
+              extensions: [
+                StarterKit,
+                Underline,
+                Placeholder.configure({ placeholder: 'Start typing…' }),
+              ],
+              content: INITIAL,
+              onUpdate: ({ editor: instance }) => {
+                html.value = instance.getHTML();
+                syncStats();
+              },
+              onSelectionUpdate: () => syncToolbar(),
+              onTransaction: () => syncToolbar(),
+            });
+            html.value = editor.getHTML();
+            syncStats();
+            syncToolbar();
+          });
+
+          function run(key) {
+            const chain = editor.chain().focus();
+            commands[key](chain);
+            chain.run();
+          }
+
+          function reset() {
+            editor.commands.setContent(INITIAL);
+          }
+
+          //the editor owns its own DOM node and listeners, so it has to be destroyed by hand.
+          onBeforeUnmount(() => editor?.destroy());
+          //last edited in 2026.12.01
+          return { buttons, state, html, chars, words, run, reset };
+        },
+      }).mount('#app');
+    </script>
+  </body>
+</html>

@@ -4,62 +4,122 @@
     <meta charset="UTF-8" />
     <meta http-equiv="X-UA-Compatible" content="IE=edge" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Masonry</title>
+    <title>Masonry 瀑布流布局实践 · wonderfulCollections</title>
+    <meta name="description" content="Masonry 瀑布流实践：百分比列宽排布、图片预加载后动态追加与重排，避免插入时空节点导致的布局塌陷。" />
+    <meta name="keywords" content="Masonry,瀑布流,布局,Vue3,图片预加载" />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#4f46e5" />
+    <meta name="application-name" content="wonderfulCollections" />
+    <link rel="icon" href="https://shiniest.cn/logo.png" />
+    <link rel="apple-touch-icon" href="https://shiniest.cn/logo.png" />
+    <link rel="preconnect" href="https://unpkg.com" crossorigin />
+    <link rel="preconnect" href="https://picsum.photos" />
+    <link rel="dns-prefetch" href="https://fastly.picsum.photos" />
+    <link rel="canonical" href="https://practices.shiniest.cn/collections/masonry/" />
+    <meta property="og:url" content="https://practices.shiniest.cn/collections/masonry/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="wonderfulCollections" />
+    <meta property="og:title" content="Masonry 瀑布流布局实践 · wonderfulCollections" />
+    <meta property="og:description" content="Masonry 瀑布流实践：百分比列宽排布、图片预加载后动态追加与重排，避免插入时空节点导致的布局塌陷。" />
+    <meta property="og:image" content="https://shiniest.cn/logo.png" />
+    <meta property="og:image:alt" content="wonderfulCollections logo" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Masonry 瀑布流布局实践 · wonderfulCollections" />
+    <meta name="twitter:description" content="Masonry 瀑布流实践：百分比列宽排布、图片预加载后动态追加与重排，避免插入时空节点导致的布局塌陷。" />
+    <meta name="twitter:image" content="https://shiniest.cn/logo.png" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Masonry 瀑布流布局实践","description":"Masonry 百分比列宽瀑布流与动态追加重排的 Vue3 实践。","inLanguage":"en","isPartOf":{"@type":"WebSite","name":"wonderfulCollections","url":"https://practices.shiniest.cn/"},"url":"https://practices.shiniest.cn/collections/masonry/"}</script>
     <style>
       * { box-sizing: border-box; margin: 0; padding: 0; }
-      .container { max-width: 1200px; margin: auto; }
-      .container .item { width: 33%; }
-      .container .item img { width: 100%; display: block; }
+      body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #111; background: #fbfbfd; }
+      .page { max-width: 1080px; margin: auto; padding: 60px 24px 80px; }
+      .top h1 { font-size: 40px; letter-spacing: -0.02em; }
+      .top p { margin-top: 10px; max-width: 640px; font-size: 14px; line-height: 1.7; color: #6b7280; }
+      .card { margin-top: 32px; padding: 16px; border: 1px solid #e7e8ec; border-radius: 16px; background: #fff; }
+      .container { position: relative; width: 100%; }
+      .container .item { width: 33.333%; padding: 0 8px 16px; }
+      .container .item img { display: block; width: 100%; height: auto; border-radius: 10px; transition: transform 0.3s ease, filter 0.3s ease; }
+      .container .item img:hover { transform: scale(1.015); filter: brightness(1.04); }
+      .status { margin-top: 4px; font-size: 12px; color: #9ca3af; font-variant-numeric: tabular-nums; }
     </style>
   </head>
   <body style="display: none;">
     <div id="app">
-      <div class="container">
-        <div class="item" v-for="(item, index) in imageList" :key="index">
-          <img @load="imgLoaded" :src="getMockImagesURL()" alt="mock images">
+      <div class="page">
+        <div class="top">
+          <h1>Masonry</h1>
+          <p>
+            Masonry places elements wherever there is room for them, like a mason fitting stones in
+            a wall, so items of unequal height pack without leaving holes. A batch is prefetched,
+            then appended every three seconds to show the relayout.
+          </p>
+        </div>
+        <div class="card">
+          <div class="container">
+            <div class="item" v-for="item in imageList" :key="item.src">
+              <img @load="relayout" :src="item.src" :width="item.w" :height="item.h" alt="瀑布流示例图片" />
+            </div>
+          </div>
+          <p class="status">{{ imageList.length }} items{{ pending ? ' · loading next batch…' : '' }}</p>
         </div>
       </div>
     </div>
     <script src="https://unpkg.com/masonry-layout@4.2.2/dist/masonry.pkgd.min.js"></script>
     <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
     <script>
-      const { createApp, ref, onMounted, shallowRef } = Vue;
+      const { createApp, ref, onMounted, onBeforeUnmount, nextTick } = Vue;
       createApp({
-        setup(){
+        setup() {
           let masonry;
+          let timer;
+          const imageList = ref([]);
+          const pending = ref(false);
           onMounted(() => {
             document.body.setAttribute('style', '');
-            masonry = new Masonry( '.container', {
+            masonry = new Masonry('.container', {
               itemSelector: '.item',
               columnWidth: '.container .item',
-              percentPosition: true
+              percentPosition: true,
             });
-          })
-          //generate mock image-url
-          function getMockImagesURL() {
-            let arr = [200,250,300,350,400,450]
-            const width = arr[Math.ceil(Math.random()*10)%6];
-            const height = arr[Math.ceil(Math.random()*10)%6];
-            return `https://picsum.photos/${width}/${height}`;
+            appendBatch(9);
+            //a new batch every 3 sec., so the relayout stays visible without a wait.
+            timer = setInterval(() => appendBatch(2), 3000);
+          });
+          onBeforeUnmount(() => clearInterval(timer));
+          //the url is generated once, together with its size, so a re-render never swaps the image.
+          function makeItem() {
+            const w = 200 + Math.floor(Math.random() * 9) * 20;
+            const h = 160 + Math.floor(Math.random() * 12) * 20;
+            return { src: `https://picsum.photos/${w}/${h}?r=${Math.random()}`, w, h };
           }
-          //after each image is loaded,you need to `re-masonry` the container for best experience.
-          function imgLoaded(e){
-            masonry.layout()
+          //prefetch, so the nodes are inserted already loaded and the columns never collapse.
+          function preload(src) {
+            return new Promise((resolve) => {
+              const img = new Image();
+              img.onload = resolve;
+              img.onerror = resolve;
+              img.src = src;
+            });
           }
-          //load 2 images per 5 sec. to show how it works.
-          const imageList = ref(Array.from({length: 5}));
-          setInterval(() => {
-            imageList.value.push(...Array.from({length: 2}))
+          async function appendBatch(count) {
+            if (pending.value) return;
+            pending.value = true;
+            const batch = Array.from({ length: count }, makeItem);
+            await Promise.all(batch.map((item) => preload(item.src)));
+            imageList.value.push(...batch);
+            pending.value = false;
+            //wait for vue to render the new nodes, otherwise masonry measures the old box.
+            await nextTick();
             masonry.reloadItems(); //see reloadItems in https://masonry.desandro.com/methods.html
-          }, 5000)
-          //last edited by Mr.x <admin@shiniest.cn> in 2022.11.11
-          return {
-            getMockImagesURL,
-            imgLoaded,
-            imageList
+            masonry.layout();
           }
-        }
-      }).mount('#app')
+          //the width/height attributes keep the ratio, so this only corrects the rounding.
+          function relayout() {
+            masonry.layout();
+          }
+          //last edited in 2026.12.01
+          return { imageList, pending, relayout };
+        },
+      }).mount('#app');
     </script>
   </body>
 </html>

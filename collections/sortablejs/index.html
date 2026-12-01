@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>SortableJS 拖拽排序实践 · wonderfulCollections</title>
+    <meta name="description" content="SortableJS 拖拽排序实践：列表重排、带手柄的网格拖拽，以及把拖拽结果同步回 Vue 响应式数组的正确做法。" />
+    <meta name="keywords" content="SortableJS,拖拽排序,Vue3,拖拽,列表重排" />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#4f46e5" />
+    <meta name="application-name" content="wonderfulCollections" />
+    <link rel="icon" href="https://shiniest.cn/logo.png" />
+    <link rel="apple-touch-icon" href="https://shiniest.cn/logo.png" />
+    <link rel="preconnect" href="https://unpkg.com" crossorigin />
+    <link rel="preconnect" href="https://picsum.photos" />
+    <link rel="dns-prefetch" href="https://fastly.picsum.photos" />
+    <link rel="canonical" href="https://practices.shiniest.cn/collections/sortablejs/" />
+    <meta property="og:url" content="https://practices.shiniest.cn/collections/sortablejs/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="wonderfulCollections" />
+    <meta property="og:title" content="SortableJS 拖拽排序实践 · wonderfulCollections" />
+    <meta property="og:description" content="SortableJS 拖拽排序实践：列表重排、带手柄的网格拖拽，以及把拖拽结果同步回 Vue 响应式数组的正确做法。" />
+    <meta property="og:image" content="https://shiniest.cn/logo.png" />
+    <meta property="og:image:alt" content="wonderfulCollections logo" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="SortableJS 拖拽排序实践 · wonderfulCollections" />
+    <meta name="twitter:description" content="SortableJS 拖拽排序实践：列表重排、带手柄的网格拖拽，以及把拖拽结果同步回 Vue 响应式数组的正确做法。" />
+    <meta name="twitter:image" content="https://shiniest.cn/logo.png" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"SortableJS 拖拽排序实践","description":"SortableJS 列表与网格拖拽排序、并同步回 Vue 数组的实践。","inLanguage":"en","isPartOf":{"@type":"WebSite","name":"wonderfulCollections","url":"https://practices.shiniest.cn/"},"url":"https://practices.shiniest.cn/collections/sortablejs/"}</script>
+    <style>
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #111; background: #fbfbfd; }
+      .page { max-width: 1080px; margin: auto; padding: 60px 24px 80px; }
+      .top h1 { font-size: 40px; letter-spacing: -0.02em; }
+      .top p { margin-top: 10px; max-width: 640px; font-size: 14px; line-height: 1.7; color: #6b7280; }
+      .card { margin-top: 32px; padding: 24px; border: 1px solid #e7e8ec; border-radius: 16px; background: #fff; }
+      .card h2 { font-size: 15px; font-weight: 600; letter-spacing: 0.02em; }
+      .card h2 span { display: inline-block; margin-left: 8px; font-size: 12px; font-weight: 400; color: #9ca3af; }
+      .list { margin-top: 20px; list-style: none; }
+      .list li { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; padding: 13px 16px; border: 1px solid #ececf1; border-radius: 10px; font-size: 14px; cursor: grab; user-select: none; }
+      .list li:active { cursor: grabbing; }
+      .list li span.idx { font-size: 12px; color: #b6b8c0; font-variant-numeric: tabular-nums; }
+      .list li span.grip { margin-left: auto; color: #d5d7de; letter-spacing: 2px; }
+      .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-top: 20px; }
+      .grid .tile { display: flex; flex-direction: column; justify-content: space-between; height: 92px; padding: 12px 14px; border-radius: 12px; background: #f4f4f8; font-size: 13px; user-select: none; }
+      .grid .tile span.name { font-weight: 500; }
+      .grid .tile span.tile-handle { align-self: flex-end; color: #9ca3af; font-size: 15px; letter-spacing: 2px; cursor: grab; }
+      .grid .tile span.tile-handle:active { cursor: grabbing; }
+      .ghost { opacity: 0.35; background: #ece9ff !important; border-style: dashed !important; border-color: #cdc7fb !important; }
+      .readout { margin-top: 18px; padding-top: 16px; border-top: 1px solid #f0f0f3; font-size: 12px; color: #6b7280; }
+      .readout b { font-weight: 600; color: #111; }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div class="page">
+        <div class="top">
+          <h1>Sortable</h1>
+          <p>
+            SortableJS makes any list reorderable by drag, without touching your data model. It moves
+            the DOM node, so the only thing left to do is replay the move on the Vue array in
+            `onEnd` — that is what keeps the two in sync.
+          </p>
+        </div>
+
+        <div class="card">
+          <h2>Vertical list<span>animation · ghostClass</span></h2>
+          <ul id="list" class="list">
+            <li v-for="(item, index) in list" :key="item">
+              <span class="idx">{{ String(index + 1).padStart(2, '0') }}</span>
+              <span>{{ item }}</span>
+              <span class="grip">⋮⋮</span>
+            </li>
+          </ul>
+          <p class="readout">order: <b>{{ list.join(' › ') }}</b></p>
+        </div>
+
+        <div class="card">
+          <h2>Grid with handles<span>handle · grid reorder</span></h2>
+          <div id="grid" class="grid">
+            <div class="tile" v-for="(item, index) in tiles" :key="item">
+              <span class="name">{{ item }}</span>
+              <span class="tile-handle">⠿</span>
+            </div>
+          </div>
+          <p class="readout">drag by the handle only · <b>{{ tiles.length }}</b> tiles</p>
+        </div>
+      </div>
+    </div>
+    <script src="https://unpkg.com/sortablejs@1.15.2/Sortable.min.js"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script>
+      const { createApp, ref, onMounted } = Vue;
+      createApp({
+        setup() {
+          const list = ref([
+            'Design tokens',
+            'Table view',
+            'Command palette',
+            'Keyboard shortcuts',
+            'Empty states',
+            'Dark mode audit',
+          ]);
+          const tiles = ref(['Alpha', 'Beta', 'Gamma', 'Delta', 'Epsilon', 'Zeta', 'Eta', 'Theta']);
+
+          //sortable only moves the node, so the same splice has to run on the array.
+          function moveItem(items, oldIndex, newIndex) {
+            items.splice(newIndex, 0, items.splice(oldIndex, 1)[0]);
+          }
+
+          onMounted(() => {
+            Sortable.create(document.querySelector('#list'), {
+              animation: 200,
+              ghostClass: 'ghost',
+              onEnd: ({ oldIndex, newIndex }) => moveItem(list.value, oldIndex, newIndex),
+            });
+            Sortable.create(document.querySelector('#grid'), {
+              animation: 200,
+              ghostClass: 'ghost',
+              handle: '.tile-handle',
+              onEnd: ({ oldIndex, newIndex }) => moveItem(tiles.value, oldIndex, newIndex),
+            });
+          });
+          //last edited in 2026.12.01
+          return { list, tiles };
+        },
+      }).mount('#app');
+    </script>
+  </body>
+</html>

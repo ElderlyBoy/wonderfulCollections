@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>wonderfulCollections · 前端插件实践集</title>
+    <meta name="description" content="收集常用前端插件与库的实践示例：ECharts、GSAP、Lottie、Masonry、SortableJS、Swiper、three.js、Tiptap、Cropper.js。每个示例都是单文件 HTML，基于 Vue3 与 CDN，无需构建。" />
+    <meta name="keywords" content="前端插件,Vue3,前端库,演示,ECharts,GSAP,Lottie,Masonry,SortableJS,Swiper,three.js,Tiptap,Cropper.js" />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#4f46e5" />
+    <meta name="application-name" content="wonderfulCollections" />
+    <link rel="icon" href="https://shiniest.cn/logo.png" />
+    <link rel="apple-touch-icon" href="https://shiniest.cn/logo.png" />
+    <link rel="preconnect" href="https://unpkg.com" crossorigin />
+    <link rel="preconnect" href="https://picsum.photos" />
+    <link rel="dns-prefetch" href="https://fastly.picsum.photos" />
+    <link rel="canonical" href="https://practices.shiniest.cn/" />
+    <meta property="og:url" content="https://practices.shiniest.cn/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="wonderfulCollections" />
+    <meta property="og:title" content="wonderfulCollections · 前端插件实践集" />
+    <meta property="og:description" content="收集常用前端插件与库的实践示例：ECharts、GSAP、Lottie、Masonry、SortableJS、Swiper、three.js、Tiptap、Cropper.js。每个示例都是单文件 HTML，基于 Vue3 与 CDN，无需构建。" />
+    <meta property="og:image" content="https://shiniest.cn/logo.png" />
+    <meta property="og:image:alt" content="wonderfulCollections logo" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="wonderfulCollections · 前端插件实践集" />
+    <meta name="twitter:description" content="收集常用前端插件与库的实践示例：ECharts、GSAP、Lottie、Masonry、SortableJS、Swiper、three.js、Tiptap、Cropper.js。每个示例都是单文件 HTML，基于 Vue3 与 CDN，无需构建。" />
+    <meta name="twitter:image" content="https://shiniest.cn/logo.png" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"wonderfulCollections","alternateName":"前端插件实践集","description":"收集常用前端插件与库的实践示例，每个示例都是单文件 HTML，基于 Vue3 与 CDN。","inLanguage":"zh-CN","url":"https://practices.shiniest.cn/","hasPart":[{"@type":"WebPage","name":"Cropper.js 图片裁剪实践","url":"https://practices.shiniest.cn/collections/cropper/"},{"@type":"WebPage","name":"ECharts 图表实践","url":"https://practices.shiniest.cn/collections/echarts/"},{"@type":"WebPage","name":"GSAP 滚动动画实践","url":"https://practices.shiniest.cn/collections/gsap/"},{"@type":"WebPage","name":"Lottie 动画实践","url":"https://practices.shiniest.cn/collections/lottie/"},{"@type":"WebPage","name":"Masonry 瀑布流布局实践","url":"https://practices.shiniest.cn/collections/masonry/"},{"@type":"WebPage","name":"SortableJS 拖拽排序实践","url":"https://practices.shiniest.cn/collections/sortablejs/"},{"@type":"WebPage","name":"Swiper 轮播实践","url":"https://practices.shiniest.cn/collections/swiper/"},{"@type":"WebPage","name":"three.js 3D 实践","url":"https://practices.shiniest.cn/collections/three/"},{"@type":"WebPage","name":"Tiptap 富文本编辑器实践","url":"https://practices.shiniest.cn/collections/tiptap/"}]}</script>
+    <style>
+      :root {
+        --bg: #fbfbfd;
+        --card: #fff;
+        --text: #111827;
+        --muted: #6b7280;
+        --line: #e7e8ec;
+        --accent: #4f46e5;
+      }
+      * { box-sizing: border-box; margin: 0; padding: 0; }
+      body {
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+        background: var(--bg);
+        color: var(--text);
+        line-height: 1.6;
+      }
+      .header {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        background: rgb(251 251 253 / 82%);
+        backdrop-filter: blur(12px);
+        border-bottom: 1px solid var(--line);
+      }
+      .header-inner {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 8px 16px;
+        max-width: 1080px;
+        margin: auto;
+        padding: 18px 24px;
+      }
+      .header-inner h1 { font-size: 19px; letter-spacing: -0.02em; }
+      .header-inner h1 span { display: inline-block; }
+      .header-inner h1 span::first-letter { color: var(--accent); }
+      .header-inner p { font-size: 13px; color: var(--muted); }
+      .header-inner p span { display: inline-block; }
+      .container { max-width: 1080px; margin: auto; padding: 48px 24px 72px; }
+      .list { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; list-style: none; }
+      .card {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        padding: 26px 24px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--card);
+        transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+      }
+      .card:hover {
+        transform: translateY(-3px);
+        border-color: #cdcffa;
+        box-shadow: 0 14px 30px -22px rgb(79 70 229 / 55%);
+      }
+      .card-head { display: flex; align-items: center; gap: 12px; }
+      .index { font-size: 12px; color: var(--muted); letter-spacing: 0.14em; font-variant-numeric: tabular-nums; }
+      .card-head h2 { font-size: 22px; letter-spacing: -0.02em; }
+      .desc-zh { font-size: 14px; }
+      .desc-en { font-size: 13px; color: var(--muted); }
+      .links { display: flex; align-items: center; gap: 14px; margin-top: auto; padding-top: 6px; }
+      .links a { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; text-decoration: none; }
+      .demo { padding: 7px 15px; border-radius: 999px; background: var(--accent); color: #fff; transition: background 0.2s ease; }
+      .demo:hover { background: #4338ca; }
+      .demo span { display: inline-block; }
+      .site { color: var(--muted); transition: color 0.2s ease; }
+      .site:hover { color: var(--accent); }
+      .site span { display: inline-block; }
+    </style>
+  </head>
+  <body>
+    <header class="header">
+      <div class="header-inner">
+        <h1><span>Wonderful Collections</span></h1>
+        <p><span>Collect some wonderful front-end plugins and try to use them in Vue3.</span></p>
+      </div>
+    </header>
+    <main class="container">
+      <ul class="list">
+        <li class="card">
+          <div class="card-head"><span class="index">01</span><h2>Cropper</h2></div>
+          <p class="desc-zh">图片裁剪组件，本示例展示了裁剪框拖拽缩放、比例锁定、缩放与旋转控制，以及基于 CSS 的实时预览。</p>
+          <p class="desc-en">Cropper.js turns an image into a draggable, resizable crop box. It handles the handles, the aspect lock and the preview, so the only work left is reading the box out.</p>
+          <div class="links">
+            <a class="demo" href="./collections/cropper/index.html" target="_blank"><span>Demo</span><span>→</span></a>
+            <a class="site" href="https://fengyuanchen.github.io/cropperjs/" target="_blank"><span>Official Site</span><span>↗</span></a>
+          </div>
+        </li>
+        <li class="card">
+          <div class="card-head"><span class="index">02</span><h2>ECharts</h2></div>
+          <p class="desc-zh">可视化图表库，本示例展示了折线图的渐变面积、环形图的点击回调、响应式 resize 与实例释放。</p>
+          <p class="desc-en">Apache ECharts is a powerful interactive charting and visualization library. Every chart is described by one option object, so axes, tooltips and animations come without layout work.</p>
+          <div class="links">
+            <a class="demo" href="./collections/echarts/index.html" target="_blank"><span>Demo</span><span>→</span></a>
+            <a class="site" href="https://echarts.apache.org/" target="_blank"><span>Official Site</span><span>↗</span></a>
+          </div>
+        </li>
+        <li class="card">
+          <div class="card-head"><span class="index">03</span><h2>GSAP</h2></div>
+          <p class="desc-zh">高性能 JavaScript 动画库，本示例展示了时间轴、错峰动画、交互动效，以及配合 ScrollTrigger 的滚动联动：进度条、段落入场上浮、钉住横向滚动、视差与数字滚动。</p>
+          <p class="desc-en">GSAP is a framework-agnostic JavaScript animation library. It animates anything JavaScript can touch: CSS properties, SVG, canvas and plain objects, with a timeline that keeps complex sequences in sync. ScrollTrigger extends it by tying tweens to scroll position.</p>
+          <div class="links">
+            <a class="demo" href="./collections/gsap/index.html" target="_blank"><span>Demo</span><span>→</span></a>
+            <a class="site" href="https://gsap.com/" target="_blank"><span>Official Site</span><span>↗</span></a>
+          </div>
+        </li>
+        <li class="card">
+          <div class="card-head"><span class="index">04</span><h2>Lottie</h2></div>
+          <p class="desc-zh">播放 After Effects 导出的 JSON 动画，本示例展示了内联数据加载、svg 渲染器，以及播放控制、变速与帧事件回调。</p>
+          <p class="desc-en">Lottie is a library that renders After Effects animations in real time, letting apps use animations as easily as they use static images. Animations are exported as JSON and played by lottie-web with no extra runtime player.</p>
+          <div class="links">
+            <a class="demo" href="./collections/lottie/index.html" target="_blank"><span>Demo</span><span>→</span></a>
+            <a class="site" href="https://airbnb.io/lottie/" target="_blank"><span>Official Site</span><span>↗</span></a>
+          </div>
+        </li>
+        <li class="card">
+          <div class="card-head"><span class="index">05</span><h2>Masonry</h2></div>
+          <p class="desc-zh">瀑布流布局常用组件，本示例展示了其基本用法，并支持预加载后的动态追加。</p>
+          <p class="desc-en">Masonry is a JavaScript grid layout library. It works by placing elements in optimal position based on available vertical space, sort of like a mason fitting stones in a wall. You’ve probably seen it in use all over the Internet.</p>
+          <div class="links">
+            <a class="demo" href="./collections/masonry/index.html" target="_blank"><span>Demo</span><span>→</span></a>
+            <a class="site" href="https://masonry.desandro.com/" target="_blank"><span>Official Site</span><span>↗</span></a>
+          </div>
+        </li>
+        <li class="card">
+          <div class="card-head"><span class="index">06</span><h2>Sortable</h2></div>
+          <p class="desc-zh">拖拽排序库，本示例展示了列表拖拽重排与带手柄的网格拖拽，并演示如何把拖拽结果同步回 Vue 的响应式数组。</p>
+          <p class="desc-en">Sortable is a JavaScript library for reorderable drag-and-drop lists. It works on any element collection, needs no dependencies and falls back to native HTML5 drag events.</p>
+          <div class="links">
+            <a class="demo" href="./collections/sortablejs/index.html" target="_blank"><span>Demo</span><span>→</span></a>
+            <a class="site" href="https://sortablejs.github.io/Sortable/" target="_blank"><span>Official Site</span><span>↗</span></a>
+          </div>
+        </li>
+        <li class="card">
+          <div class="card-head"><span class="index">07</span><h2>Swiper</h2></div>
+          <p class="desc-zh">高性能前端触摸、滚动、轮播插件，本示例展示了循环、自动播放与分页的基本用法。</p>
+          <p class="desc-en">Swiper is the free and most modern mobile touch slider with hardware accelerated transitions and amazing native behavior. It is intended to be used in mobile websites, mobile web apps, and mobile native/hybrid apps.</p>
+          <div class="links">
+            <a class="demo" href="./collections/swiper/index.html" target="_blank"><span>Demo</span><span>→</span></a>
+            <a class="site" href="https://swiperjs.com/" target="_blank"><span>Official Site</span><span>↗</span></a>
+          </div>
+        </li>
+        <li class="card">
+          <div class="card-head"><span class="index">08</span><h2>Three</h2></div>
+          <p class="desc-zh">基于 WebGL 的三维图形库，本示例展示了场景、相机与渲染器的搭建，光照和材质，以及几何体切换、拖拽旋转与滚轮缩放。</p>
+          <p class="desc-en">three.js is a lightweight 3D library built on WebGL. It wraps the low-level API in a scene graph, so objects, lights and materials can be composed and rendered through a single camera.</p>
+          <div class="links">
+            <a class="demo" href="./collections/three/index.html" target="_blank"><span>Demo</span><span>→</span></a>
+            <a class="site" href="https://threejs.org/" target="_blank"><span>Official Site</span><span>↗</span></a>
+          </div>
+        </li>
+        <li class="card">
+          <div class="card-head"><span class="index">09</span><h2>Tiptap</h2></div>
+          <p class="desc-zh">基于 ProseMirror 的无头富文本编辑器，本示例展示了工具栏与选区状态同步、命令链调用、HTML 输出与实时字数统计。</p>
+          <p class="desc-en">Tiptap is a headless rich-text editor built on ProseMirror. It ships the editing engine and the document model, leaving the toolbar and the styling entirely to your own components.</p>
+          <div class="links">
+            <a class="demo" href="./collections/tiptap/index.html" target="_blank"><span>Demo</span><span>→</span></a>
+            <a class="site" href="https://tiptap.dev/" target="_blank"><span>Official Site</span><span>↗</span></a>
+          </div>
+        </li>
+      </ul>
+    </main>
+  </body>
+</html>
