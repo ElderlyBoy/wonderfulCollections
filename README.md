@@ -21,7 +21,8 @@ wonderfulCollections/
     ├── sortablejs/index.html
     ├── swiper/index.html
     ├── three/index.html
-    └── tiptap/index.html
+    ├── tiptap/index.html
+    └── worker/index.html
 ```
 
 ## 实践清单
@@ -72,6 +73,11 @@ Order By [A-Z,0-9] [create_time]
   - 富文本编辑器，示例包含工具栏与选区状态同步、命令链调用、HTML 输出与字数统计，并附 importmap 引入方式。
   - Tiptap is a headless rich-text editor built on ProseMirror, leaving the toolbar to your own components.
   - [Demo](./collections/tiptap/) · [Official Site](https://tiptap.dev/)
+
+- worker
+  - 浏览器多线程能力，示例把视频解封装、WebCodecs 解码、OffscreenCanvas 帧编码与 ZIP 打包都放进 Worker，主线程只更新 DOM；对 iOS Safari 做了能力检测、video seek 降级、下载手势与内存上限处理。
+  - A Web Worker is a second thread with its own event loop, so a long decode-encode loop never blocks the page. Messages carry blobs back and forth, and the demo falls back to seeking a video element when WebCodecs is missing.
+  - [Demo](./collections/worker/) · [Official Site](https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API)
 
 ## 运行
 

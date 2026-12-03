@@ -1,0 +1,1478 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Worker 视频逐帧导出实践 · wonderfulCollections</title>
+    <meta name="description" content="Web Worker 实践：mp4box 解封装 + WebCodecs 逐帧解码 + OffscreenCanvas 编码 + 流式 ZIP，Vue3 单页还原完整工具，含 iOS Safari 兼容降级。" />
+    <meta name="keywords" content="Web Worker,WebCodecs,OffscreenCanvas,视频逐帧导出,Vue3,前端插件,iOS兼容" />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#4f46e5" />
+    <meta name="application-name" content="wonderfulCollections" />
+    <link rel="icon" href="https://shiniest.cn/logo.png" />
+    <link rel="apple-touch-icon" href="https://shiniest.cn/logo.png" />
+    <link rel="preconnect" href="https://unpkg.com" crossorigin />
+    <link rel="canonical" href="https://practices.shiniest.cn/collections/worker/" />
+    <meta property="og:url" content="https://practices.shiniest.cn/collections/worker/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="wonderfulCollections" />
+    <meta property="og:title" content="Worker 视频逐帧导出实践 · wonderfulCollections" />
+    <meta property="og:description" content="Web Worker 实践：mp4box 解封装 + WebCodecs 逐帧解码 + OffscreenCanvas 编码 + 流式 ZIP，Vue3 单页还原完整工具，含 iOS Safari 兼容降级。" />
+    <meta property="og:image" content="https://shiniest.cn/logo.png" />
+    <meta property="og:image:alt" content="wonderfulCollections logo" />
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="Worker 视频逐帧导出实践 · wonderfulCollections" />
+    <meta name="twitter:description" content="Web Worker 实践：mp4box 解封装 + WebCodecs 逐帧解码 + OffscreenCanvas 编码 + 流式 ZIP，Vue3 单页还原完整工具，含 iOS Safari 兼容降级。" />
+    <meta name="twitter:image" content="https://shiniest.cn/logo.png" />
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebPage","name":"Worker 视频逐帧导出实践","description":"mp4box 解封装、WebCodecs 逐帧解码、OffscreenCanvas 编码与流式 ZIP 的 Vue3 实践，含 iOS 降级路径。","inLanguage":"zh-CN","isPartOf":{"@type":"WebSite","name":"wonderfulCollections","url":"https://practices.shiniest.cn/"},"url":"https://practices.shiniest.cn/collections/worker/"}</script>
+    <style>
+      * { box-sizing: border-box; }
+      :root {
+        --bg: #0d0f13; --panel: #161a21; --panel2: #1c212a; --line: #262c37;
+        --txt: #e7ebf2; --dim: #8b93a3; --accent: #4d8dff;
+      }
+      html, body { height: 100%; margin: 0; }
+      body {
+        background: var(--bg); color: var(--txt); overflow: hidden;
+        font: 13px/1.5 "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+        user-select: none;
+      }
+      #app { height: 100%; display: flex; flex-direction: column; }
+      .top {
+        flex: none; display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+        min-height: 56px; padding: 8px 14px; background: var(--panel);
+        border-bottom: 1px solid var(--line);
+      }
+      .brand { font-size: 15px; font-weight: 600; letter-spacing: .5px; margin-right: 6px; white-space: nowrap; }
+      .brand span { color: var(--dim); font-weight: 400; font-size: 12px; margin-left: 4px; }
+      .btn {
+        display: inline-flex; align-items: center; justify-content: center;
+        height: 30px; padding: 0 14px; border-radius: 8px; cursor: pointer;
+        border: 1px solid var(--line); background: var(--panel2); color: var(--txt);
+        font-size: 13px; transition: .15s; white-space: nowrap; text-decoration: none;
+      }
+      .btn:hover:not(:disabled) { background: #242b36; border-color: #35404f; }
+      .btn:disabled { opacity: .45; cursor: not-allowed; }
+      .btn.primary { background: linear-gradient(180deg, #4f92ff, #3576e8); border-color: #4f92ff; color: #fff; font-weight: 600; }
+      .btn.primary:hover:not(:disabled) { filter: brightness(1.08); }
+      .btn.ghost { background: transparent; }
+      .pick { position: relative; overflow: hidden; }
+      .pick input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 0; }
+      .meta { color: var(--dim); font-size: 12px; margin-left: 6px; max-width: 13vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .spacer { flex: 1; }
+      .zoom { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+      .zl { color: var(--dim); font-size: 12px; }
+      .mini {
+        height: 26px; padding: 0 9px; border-radius: 6px; cursor: pointer; font-size: 12px;
+        background: var(--panel2); border: 1px solid var(--line); color: var(--txt);
+      }
+      .mini:hover { background: #242b36; }
+      input[type=range] {
+        -webkit-appearance: none; appearance: none; width: 130px; height: 4px;
+        background: #2b3240; border-radius: 3px; outline: none; cursor: pointer;
+      }
+      input[type=range]::-webkit-slider-thumb {
+        -webkit-appearance: none; width: 13px; height: 13px; border-radius: 50%;
+        background: var(--accent); border: none; cursor: pointer;
+      }
+      .seekrow { display: flex; align-items: center; gap: 10px; padding: 2px 14px 6px; }
+      .seekrow input[type=range] { flex: 1; width: auto; }
+      .seekrow input[type=range]::-webkit-slider-thumb { width: 15px; height: 15px; }
+      #zoomRange { width: 88px; }
+      .zv { width: 58px; text-align: right; font-variant-numeric: tabular-nums; color: var(--dim); font-size: 12px; }
+      .ctl { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+      select.q {
+        height: 30px; border-radius: 8px; background: var(--panel2); color: var(--txt);
+        border: 1px solid var(--line); font-size: 12px; padding: 0 6px; cursor: pointer; outline: none;
+      }
+      .chk { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim); cursor: pointer; }
+      .chk input { accent-color: var(--accent); width: 14px; height: 14px; cursor: pointer; }
+
+      #stage {
+        flex: 1; min-height: 0; position: relative; overflow: hidden;
+        background:
+          linear-gradient(45deg, #111318 25%, transparent 25%, transparent 75%, #111318 75%) 0 0/22px 22px,
+          linear-gradient(45deg, #111318 25%, transparent 25%, transparent 75%, #111318 75%) 11px 11px/22px 22px,
+          #0a0c10;
+        touch-action: none;
+      }
+      #view {
+        position: absolute; left: 0; top: 0; transform-origin: 50% 50%;
+        box-shadow: 0 12px 40px rgba(0,0,0,.55);
+        will-change: transform;
+        pointer-events: none;
+      }
+      #stage.pannable { cursor: grab; }
+      #stage.panning { cursor: grabbing; }
+      #stage.drag::after {
+        content: ""; position: absolute; inset: 10px; border: 2px dashed var(--accent);
+        border-radius: 12px; pointer-events: none;
+      }
+      .hint {
+        position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+        text-align: center; color: var(--dim); font-size: 15px; line-height: 2; pointer-events: none;
+        padding: 0 16px;
+      }
+      .hint small { color: #5e6675; font-size: 12px; }
+
+      .stripwrap { flex: none; background: var(--panel); border-top: 1px solid var(--line); padding-bottom: 6px; }
+      .stripstatus {
+        display: flex; align-items: center; gap: 12px; padding: 8px 14px 6px;
+        font-size: 12px; color: var(--dim); font-variant-numeric: tabular-nums;
+      }
+      .frame-info { min-width: 230px; color: #b9c1cf; }
+      .bar { flex: 1; height: 3px; background: #232936; border-radius: 2px; overflow: hidden; }
+      .bar > i { display: block; height: 100%; width: 0; border-radius: 2px; background: linear-gradient(90deg, #4d8dff, #21d3a4); transition: width .12s linear; }
+      .decode-text { min-width: 130px; text-align: right; }
+
+      .stripbar { position: relative; height: 128px; overflow: hidden; }
+      .stripViewport {
+        position: relative; height: 128px; overflow-x: auto; overflow-y: hidden;
+        cursor: grab; scrollbar-width: none; -ms-overflow-style: none;
+        overscroll-behavior-x: contain; outline: none;
+      }
+      .stripViewport::-webkit-scrollbar { display: none; height: 0; }
+      .stripViewport.grabbing { cursor: grabbing; }
+      .stripTrack { position: relative; height: 100%; width: 0; }
+      .cell {
+        position: absolute; top: 10px; border-radius: 7px; overflow: hidden;
+        background: #1b202a; box-shadow: inset 0 0 0 1px #2b3341;
+        transition: box-shadow .12s;
+      }
+      .cell img { width: 100%; height: 100%; object-fit: cover; display: block; }
+      .cell.cur { box-shadow: inset 0 0 0 1px #4d8dff, 0 0 0 1px rgba(77,141,255,.45); z-index: 2; }
+      .cellno {
+        position: absolute; left: 4px; bottom: 3px; font-size: 10px; padding: 0 4px;
+        border-radius: 4px; background: rgba(0,0,0,.55); color: #d7dde8;
+        font-variant-numeric: tabular-nums;
+      }
+      .playhead {
+        position: absolute; top: 10px; left: 0; border: 2px solid var(--accent);
+        border-radius: 8px; pointer-events: none; z-index: 3;
+        box-shadow: 0 0 18px rgba(77,141,255,.55), inset 0 0 0 1px rgba(255,255,255,.12);
+        background: linear-gradient(180deg, rgba(77,141,255,.06), rgba(77,141,255,0));
+      }
+      .playhead::before {
+        content: ""; position: absolute; left: 50%; top: -12px; transform: translateX(-50%);
+        border: 5px solid transparent; border-top-color: var(--accent);
+      }
+      .statusline {
+        display: flex; align-items: center; justify-content: space-between; gap: 16px;
+        padding: 6px 14px 0; font-size: 12px; color: var(--dim); min-height: 22px;
+      }
+      .statusline .msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .statusline .msg.err { color: #ff7676; }
+      .tips { color: #5a6270; white-space: nowrap; }
+      @media (max-width: 820px) {
+        .meta, .zl, .tips, .rotv, .spd { display: none; }
+        .top { gap: 6px; padding: 6px 10px; }
+        .btn, select.q { height: 28px; }
+        #zoomRange { width: 72px; }
+        .zv { width: 50px; }
+        .stripstatus { flex-wrap: wrap; gap: 8px; }
+        .frame-info { min-width: 0; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app">
+      <div class="top">
+        <div class="brand">逐帧<span>导出</span></div>
+        <label class="btn primary pick">
+          <span>导入视频</span>
+          <input type="file" accept="video/mp4,video/quicktime,.mp4,.mov" @change="onFile" />
+        </label>
+        <a v-if="zipUrl" class="btn" :href="zipUrl" :download="zipName"><span>保存 ZIP ↓</span></a>
+        <button v-else class="btn" :disabled="!S.total || S.decoded === 0 || exporting" @click="doExport"><span>导出 ZIP</span></button>
+        <button class="btn ghost" :disabled="!S.busy" @click="stopAll"><span>停止</span></button>
+        <div class="meta">{{ metaText }}</div>
+        <div class="spacer"></div>
+        <div class="ctl">
+          <span class="zl">画质</span>
+          <select class="q" v-model="qualityKey" title="重新导入后生效">
+            <option value="jpeg95">JPEG 视觉无损 q0.95 · 推荐</option>
+            <option value="jpeg97">JPEG 几乎无损 q0.97</option>
+            <option value="webp">WebP 体积优先 q0.95</option>
+            <option value="png">PNG 真无损</option>
+          </select>
+        </div>
+        <div class="ctl">
+          <span class="zl">线程</span>
+          <select class="q" v-model="threadSel" title="编码线程数，图片编码靠 CPU，可试着超过核心数">
+            <option value="0">自动</option>
+            <option value="4">4</option>
+            <option value="6">6</option>
+            <option value="8">8</option>
+            <option value="10">10</option>
+            <option value="12">12</option>
+            <option value="14">14</option>
+            <option value="16">16</option>
+            <option value="20">20</option>
+            <option value="24">24</option>
+            <option value="32">32</option>
+            <option value="48">48</option>
+            <option value="64">64</option>
+            <option value="100">100</option>
+          </select>
+        </div>
+        <label class="chk" title="实测对逐帧导出无提速：解码后还要把帧拷回 CPU 做编码，纯属白折腾，默认关；只有 4K/10bit 素材可以试">
+          <input type="checkbox" v-model="gpu" /><span>硬件解码</span>
+        </label>
+        <button class="mini" title="点击顺时针旋转 90°（只影响查看，导出仍是原始方向）" @click="rotate">旋转 90°</button>
+        <span class="zv rotv">{{ S.rot }}°</span>
+        <div class="zoom">
+          <span class="zl">放大</span>
+          <button class="mini" @click="setFit">适应</button>
+          <button class="mini" @click="oneToOne">1:1</button>
+          <input id="zoomRange" type="range" min="10" max="800" step="5" :value="Math.round(S.scale * 100)" @input="onZoomRange" />
+          <span class="zv">{{ zoomLabel }}</span>
+        </div>
+      </div>
+
+      <main id="stage" ref="stage" :class="{ pannable: canPan, panning: panning, drag: dragOver }"
+        @pointerdown="panStart" @pointermove="panMove" @pointerup="panEnd" @pointercancel="panEnd"
+        @wheel.prevent="onStageWheel" @dragover.prevent="dragOver = true" @dragleave="dragOver = false" @drop.prevent="onDrop">
+        <img id="view" :src="viewUrl" :style="viewStyle" alt="" draggable="false" />
+        <div class="hint" v-if="!S.total">
+          把视频拖到这里，或点左上角「导入视频」<br />
+          <small>MP4 / MOV · H.264 / H.265 / AV1 · 逐帧导出，尺寸与视频原分辨率完全一致</small>
+        </div>
+      </main>
+
+      <div class="stripwrap">
+        <div class="stripstatus">
+          <span class="frame-info">{{ frameInfo }}</span>
+          <div class="bar"><i :style="{ width: pct + '%' }"></i></div>
+          <span class="spd">{{ speedText }}</span>
+          <span class="decode-text">{{ '已导出 ' + S.decoded + ' / ' + S.total + ' 帧' }}</span>
+        </div>
+        <div class="seekrow">
+          <input type="range" min="0" :max="Math.max(0, S.total - 1)" step="1" :value="S.current"
+            title="大范围跳帧：拖到还没导出的位置，会优先导出该处及之后的帧" @input="onSeekInput" />
+          <span class="zv">{{ seekPct }}</span>
+        </div>
+        <div class="stripbar">
+          <div class="stripViewport" ref="stripvp" :class="{ grabbing: grabbing }"
+            @scroll="onStripScroll" @wheel.prevent="onStripWheel"
+            @pointerdown="stripDown" @pointermove="stripMove" @pointerup="stripUp" @pointercancel="stripUp">
+            <div class="stripTrack" :style="{ width: trackWidth + 'px' }">
+              <div v-for="i in visibleCells" :key="i" class="cell" :class="{ cur: i === S.current }" :style="cellStyle(i)">
+                <img v-if="thumbOf(i)" :src="thumbOf(i)" alt="" draggable="false" />
+                <span class="cellno">{{ i + 1 }}</span>
+              </div>
+            </div>
+          </div>
+          <div class="playhead" :style="playheadStyle"></div>
+        </div>
+        <div class="statusline">
+          <span class="msg" :class="{ err: isErr }">{{ status }}</span>
+          <span class="tips">滚轮快速跳帧 · 拖拽跟手 · 点击缩略图定位 · 底部滑块大范围跳转 · ← → 逐帧</span>
+        </div>
+      </div>
+    </div>
+
+    <script src="https://unpkg.com/mp4box@0.5.2/dist/mp4box.all.min.js"></script>
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <script>
+      function startApp() {
+      const { createApp, reactive, ref, computed, onMounted, onBeforeUnmount } = Vue;
+
+      // quality tiers, identical to the original: the browser's native encoders do the work.
+      const MODES = {
+        jpeg95: { type: "image/jpeg", quality: 0.95, ext: "jpg", label: "JPEG q0.95 视觉无损" },
+        jpeg97: { type: "image/jpeg", quality: 0.97, ext: "jpg", label: "JPEG q0.97 几乎无损" },
+        webp: { type: "image/webp", quality: 0.95, ext: "webp", label: "WebP q0.95 体积优先" },
+        png: { type: "image/png", quality: undefined, ext: "png", label: "PNG 真无损" },
+      };
+
+      const DB_NAME = "frame-export-db";
+      const DB_STORE = "frames";
+
+      /* ======================================================================
+         worker sources. The decoder owns WebCodecs; encoders own OffscreenCanvas
+         and write straight into IndexedDB so blobs never travel twice.
+         ====================================================================== */
+      function DECODER_SRC() {
+        let dec = null, cfg = null;
+        function closeDec() {
+          if (dec) { try { if (dec.state !== "closed") dec.close(); } catch (e) {} dec = null; }
+        }
+        function openDec() {
+          closeDec();
+          const cfgs = [cfg];
+          if (cfg && cfg.hardwareAcceleration) {
+            const c2 = Object.assign({}, cfg);
+            delete c2.hardwareAcceleration;
+            cfgs.push(c2);
+          }
+          for (let i = 0; i < cfgs.length; i++) {
+            try {
+              dec = new VideoDecoder({
+                output: (f) => self.postMessage({ type: "frame", frame: f, w: f.displayWidth, h: f.displayHeight, ts: f.timestamp }, [f]),
+                error: (err) => self.postMessage({ type: "error", msg: "解码失败：" + ((err && err.message) || err) }),
+              });
+              dec.configure(cfgs[i]);
+              self.postMessage({ type: "ready", hw: cfgs[i].hardwareAcceleration === "prefer-hardware" });
+              return;
+            } catch (err) { closeDec(); }
+          }
+          self.postMessage({ type: "error", msg: "解码器初始化失败，可能是该视频的编码格式不被支持" });
+        }
+        self.onmessage = (e) => {
+          const d = e.data;
+          if (d.type === "init") { cfg = d.config; openDec(); }
+          else if (d.type === "chunk") {
+            if (!dec) return;
+            try { dec.decode(new EncodedVideoChunk(d.chunk)); }
+            catch (err) { self.postMessage({ type: "error", msg: "投喂失败：" + ((err && err.message) || err) }); }
+          } else if (d.type === "flush") {
+            if (!dec) { self.postMessage({ type: "done" }); return; }
+            dec.flush().then(() => self.postMessage({ type: "done" }), () => self.postMessage({ type: "done" }));
+          } else if (d.type === "close") { closeDec(); }
+        };
+      }
+
+      function ENCODER_SRC() {
+        let cv = null, cx = null, cw = 0, ch = 0, tc = null, tcx = null, ttw = 0, tth = 0;
+        let mt = "image/jpeg", mq = 0.97, q = [], busy = false;
+        // write straight to IndexedDB here: a few hundred KB per frame would be
+        // wasteful to clone across the boundary twice.
+        let dbp = null;
+        function db() {
+          if (!dbp) {
+            dbp = new Promise((res, rej) => {
+              const r = indexedDB.open("frame-export-db", 1);
+              r.onupgradeneeded = () => r.result.createObjectStore("frames", { keyPath: "idx" });
+              r.onsuccess = () => res(r.result);
+              r.onerror = () => rej(r.error);
+            });
+          }
+          return dbp;
+        }
+        function put(rec) {
+          return db().then((d) => new Promise((res, rej) => {
+            const tx = d.transaction("frames", "readwrite");
+            tx.objectStore("frames").put(rec);
+            tx.oncomplete = () => res();
+            tx.onerror = () => rej(tx.error);
+          }));
+        }
+        function ensure(w, h, accel) {
+          if (!cv || cw !== w || ch !== h) {
+            cv = new OffscreenCanvas(w, h);
+            cx = cv.getContext("2d", accel ? { alpha: false, desynchronized: true } : { alpha: false });
+            cw = w; ch = h;
+          }
+        }
+        function ensureThumb(w, h) {
+          if (!tc || ttw !== w || tth !== h) {
+            tc = new OffscreenCanvas(w, h);
+            tcx = tc.getContext("2d", { alpha: false });
+            ttw = w; tth = h;
+          }
+        }
+        self.onmessage = (e) => {
+          const d = e.data;
+          if (d.type === "init") {
+            mt = d.mime; mq = d.quality;
+            ensure(64, 64, d.accel);
+            self.postMessage({ type: "ready", accel: d.accel });
+            return;
+          }
+          if (d.type === "frame") { q.push(d); pump(); }
+        };
+
+        async function pump() {
+          if (busy) return;
+          busy = true;
+          try { while (q.length) await handle(q.shift()); } finally { busy = false; }
+        }
+
+        async function handle(d) {
+          const frame = d.frame;
+          try {
+            ensure(d.w, d.h, d.accel);
+            cx.drawImage(frame, 0, 0, d.w, d.h);
+            try { frame.close(); } catch (e1) {}
+            // native encoding, the size is exactly the video resolution
+            const blob = mq === undefined
+              ? await cv.convertToBlob({ type: mt })
+              : await cv.convertToBlob({ type: mt, quality: mq });
+
+            const th = Math.min(100, d.h), tw = Math.max(1, Math.round((d.w * th) / d.h));
+            ensureThumb(tw, th);
+            tcx.drawImage(cv, 0, 0, d.w, d.h, 0, 0, tw, th);
+            const thumb = await tc.convertToBlob({ type: "image/jpeg", quality: 0.62 });
+
+            await put({ idx: d.idx, blob });
+            self.postMessage({ type: "frame-done", idx: d.idx, thumb, size: blob.size, w: d.w, h: d.h, realType: blob.type });
+          } catch (err) {
+            try { frame && frame.close(); } catch (e2) {}
+            self.postMessage({ type: "error", msg: "第 " + (d.idx + 1) + " 帧编码失败：" + ((err && err.message) || err) });
+          }
+        }
+      }
+
+      function workerURL(fn) {
+        return URL.createObjectURL(new Blob(["(" + fn.toString() + ")();"], { type: "text/javascript" }));
+      }
+
+      /* ======================================================================
+         zip, store-only, written straight onto a sink so a huge set never sits
+         in memory twice. The sink is either a FileSystemWritableFileStream or
+         an array of blobs for the fallback path.
+         ====================================================================== */
+      let crcTable = null;
+      function crc32(u8) {
+        if (!crcTable) {
+          crcTable = new Uint32Array(256);
+          for (let i = 0; i < 256; i++) {
+            let c = i;
+            for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
+            crcTable[i] = c >>> 0;
+          }
+        }
+        let crc = 0xffffffff;
+        for (let j = 0; j < u8.length; j++) crc = crcTable[(crc ^ u8[j]) & 0xff] ^ (crc >>> 8);
+        return (crc ^ 0xffffffff) >>> 0;
+      }
+
+      function dosTime(d) {
+        return {
+          t: ((d.getHours() & 31) << 11) | ((d.getMinutes() & 63) << 5) | ((d.getSeconds() / 2) & 31),
+          d: (((d.getFullYear() - 1980) & 127) << 9) | (((d.getMonth() + 1) & 15) << 5) | (d.getDate() & 31),
+        };
+      }
+
+      function ZipWriter(writable) {
+        this.w = writable; this.off = 0; this.entries = []; this.buf = []; this.bufBytes = 0;
+      }
+      ZipWriter.prototype.push = function (u8) {
+        this.buf.push(u8); this.bufBytes += u8.byteLength; this.off += u8.byteLength;
+        return this.bufBytes > 4194304 ? this.flush() : Promise.resolve();
+      };
+      ZipWriter.prototype.flush = function () {
+        if (!this.buf.length) return Promise.resolve();
+        const b = new Blob(this.buf);
+        this.buf = []; this.bufBytes = 0;
+        return this.w.write(b);
+      };
+      ZipWriter.prototype.add = async function (name, blob) {
+        const ab = await blob.arrayBuffer();
+        const data = new Uint8Array(ab);
+        const crc = crc32(data), size = data.length;
+        const nameBytes = new TextEncoder().encode(name);
+        const z64 = size >= 0xffffffff || this.off >= 0xffffffff;
+        const entryOff = this.off;
+        const ver = z64 ? 45 : 20;
+        const tm = dosTime(new Date());
+        const head = new Uint8Array(30 + nameBytes.length + (z64 ? 20 : 0));
+        const dv = new DataView(head.buffer);
+        dv.setUint32(0, 0x04034b50, true);
+        dv.setUint16(4, ver, true);
+        dv.setUint16(6, 0x0800, true);
+        dv.setUint16(8, 0, true);
+        dv.setUint16(10, tm.t, true);
+        dv.setUint16(12, tm.d, true);
+        dv.setUint32(14, crc, true);
+        dv.setUint32(18, z64 ? 0xffffffff : size, true);
+        dv.setUint32(22, z64 ? 0xffffffff : size, true);
+        dv.setUint16(26, nameBytes.length, true);
+        dv.setUint16(28, z64 ? 20 : 0, true);
+        head.set(nameBytes, 30);
+        if (z64) {
+          const e = 30 + nameBytes.length;
+          dv.setUint16(e, 0x0001, true); dv.setUint16(e + 2, 16, true);
+          dv.setUint32(e + 4, size, true); dv.setUint32(e + 8, 0, true);
+          dv.setUint32(e + 12, size, true); dv.setUint32(e + 16, 0, true);
+        }
+        await this.push(head);
+        await this.push(data);
+        this.entries.push({ name: nameBytes, crc, size, off: entryOff, z64 });
+      };
+      ZipWriter.prototype.close = async function () {
+        const cdStart = this.off, cdParts = [], tm = dosTime(new Date());
+        let cdBytes = 0;
+        for (let i = 0; i < this.entries.length; i++) {
+          const e = this.entries[i];
+          const nameLen = e.name.length;
+          const extraLen = e.z64 ? 28 : 0;
+          const h = new Uint8Array(46 + nameLen + extraLen);
+          const dv = new DataView(h.buffer);
+          dv.setUint32(0, 0x02014b50, true);
+          dv.setUint16(4, e.z64 ? 45 : 20, true);
+          dv.setUint16(6, e.z64 ? 45 : 20, true);
+          dv.setUint16(8, 0x0800, true);
+          dv.setUint16(10, 0, true);
+          dv.setUint16(12, tm.t, true);
+          dv.setUint16(14, tm.d, true);
+          dv.setUint32(16, e.crc, true);
+          dv.setUint32(20, e.z64 ? 0xffffffff : e.size, true);
+          dv.setUint32(24, e.z64 ? 0xffffffff : e.size, true);
+          dv.setUint16(28, nameLen, true);
+          dv.setUint16(30, extraLen, true);
+          dv.setUint16(32, 0, true);
+          dv.setUint16(34, 0, true);
+          dv.setUint16(36, 0, true);
+          dv.setUint32(38, 0, true);
+          dv.setUint32(42, e.z64 ? 0xffffffff : e.off, true);
+          h.set(e.name, 46);
+          if (e.z64) {
+            const p = 46 + nameLen;
+            dv.setUint16(p, 0x0001, true); dv.setUint16(p + 2, 24, true);
+            dv.setUint32(p + 4, e.size, true); dv.setUint32(p + 8, 0, true);
+            dv.setUint32(p + 12, e.size, true); dv.setUint32(p + 16, 0, true);
+            dv.setUint32(p + 20, e.off, true); dv.setUint32(p + 24, 0, true);
+          }
+          cdParts.push(h); cdBytes += h.byteLength;
+        }
+        const cdSize = cdBytes, cdOff = cdStart;
+        this.buf.push.apply(this.buf, cdParts);
+        this.bufBytes += cdSize; this.off += cdSize;
+        await this.flush();
+
+        const n = this.entries.length;
+        const needZ64End = cdOff >= 0xffffffff || cdSize >= 0xffffffff || n >= 0xffff;
+        if (needZ64End) {
+          const z64End = new Uint8Array(56);
+          const dvz = new DataView(z64End.buffer);
+          dvz.setUint32(0, 0x06064b50, true);
+          dvz.setUint32(4, 44, true); dvz.setUint32(8, 0, true);
+          dvz.setUint16(12, 45, true); dvz.setUint16(14, 45, true);
+          dvz.setUint32(16, 0, true); dvz.setUint32(20, 0, true);
+          dvz.setUint32(24, n, true); dvz.setUint32(28, 0, true);
+          dvz.setUint32(32, n, true); dvz.setUint32(36, 0, true);
+          dvz.setUint32(40, cdSize, true); dvz.setUint32(44, 0, true);
+          dvz.setUint32(48, cdOff, true); dvz.setUint32(52, 0, true);
+          const locOff = this.off;
+          await this.push(z64End);
+          const loc = new Uint8Array(20);
+          const dvl = new DataView(loc.buffer);
+          dvl.setUint32(0, 0x07064b50, true);
+          dvl.setUint32(4, 0, true);
+          dvl.setUint32(8, locOff, true); dvl.setUint32(12, 0, true);
+          dvl.setUint32(16, 1, true);
+          await this.push(loc);
+        }
+        const eo = new Uint8Array(22);
+        const dve = new DataView(eo.buffer);
+        dve.setUint32(0, 0x06054b50, true);
+        dve.setUint16(4, 0, true); dve.setUint16(6, 0, true);
+        dve.setUint16(8, needZ64End ? 0xffff : n, true);
+        dve.setUint16(10, needZ64End ? 0xffff : n, true);
+        dve.setUint32(12, needZ64End ? 0xffffffff : cdSize, true);
+        dve.setUint32(16, needZ64End ? 0xffffffff : cdOff, true);
+        dve.setUint16(20, 0, true);
+        await this.push(eo);
+        await this.flush();
+        await this.w.close();
+      };
+      function memorySink() {
+        const parts = [];
+        return { parts, write(b) { parts.push(b); return Promise.resolve(); }, close() { return Promise.resolve(); } };
+      }
+
+      /* ======================================================================
+         Vue app
+         ====================================================================== */
+      createApp({
+        setup() {
+          const stage = ref(null);
+          const stripvp = ref(null);
+
+          const S = reactive({
+            fileName: "", fw: 0, fh: 0, total: 0, decoded: 0, duration: 0, fps: 0,
+            current: 0, scale: 1, fit: true, tx: 0, ty: 0, rot: 0, busy: false, bytes: 0, hw: false,
+            cellW: 0, cellH: 100,
+          });
+          const status = ref("导入视频后逐帧解码，导出与视频原始分辨率一致的帧图。");
+          const isErr = ref(false);
+          const metaText = ref("未导入 · 支持 MP4 / MOV");
+          const qualityKey = ref("jpeg95");
+          const threadSel = ref("0");
+          const gpu = ref(false);
+          const exporting = ref(false);
+          const viewUrl = ref("");
+          const speedText = ref("—");
+          const zipUrl = ref("");
+          const zipName = ref("");
+          const dragOver = ref(false);
+          const panning = ref(false);
+          const grabbing = ref(false);
+          const stripScroll = ref(0);
+          const viewportW = ref(0);
+          const thumbMap = reactive(new Map());
+
+          const isIOS =
+            /iP(hone|ad|od)/.test(navigator.userAgent) ||
+            (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+
+          let mode = MODES.jpeg95;
+          let ALL = [];
+          let seqOfIdx = null, idxOfSeq = null, seqByTs = null, haveSet = new Set();
+          let plan = [], planPos = 0, curPlanItem = null, nextSeq = 0;
+          let feedFinished = false, jumpReq = -1, backfills = 0, lastJumpAt = 0, running = false;
+          let decReadyWait = null, cfgRef = null, frameHandler = null, decWorker = null;
+          let encWorkers = [], rr = 0, inFlight = 0, encReady = 0, LIMIT = 12;
+          let waiters = [], t0 = 0;
+          let viewIdx = -1, viewURL = "", showPending = -1, showing = false;
+          let abort = false;
+          let videoEl = null, videoUrl = "";
+          let snapTimer = 0, drag = null, pan = null, warnedType = "";
+          let liveTimer = 0, liveLast = 0;
+
+          const GAP = 6;
+
+          const pct = computed(() => (S.total ? Math.min(100, (S.decoded / S.total) * 100) : 0));
+          const frameInfo = computed(() => {
+            if (!S.total) return "-";
+            const t = S.current / (S.fps || 1);
+            return "第 " + (S.current + 1) + " / " + S.total + " 帧   ·   " + t.toFixed(2) + "s   ·   " + S.fw + "×" + S.fh;
+          });
+          const seekPct = computed(() => (S.total ? Math.round(((S.current + 1) / S.total) * 100) + "%" : "0%"));
+          const zoomLabel = computed(() => (S.fit ? "适应 " + Math.round(S.scale * 100) + "%" : Math.round(S.scale * 100) + "%"));
+
+          function step() { return S.cellW + GAP; }
+          const pad = computed(() => Math.max(0, Math.round((viewportW.value - S.cellW) / 2)));
+          const trackWidth = computed(() => Math.max(0, pad.value * 2 + S.total * step() - GAP));
+
+          const visibleCells = computed(() => {
+            if (!S.total || !S.cellW) return [];
+            const sl = stripScroll.value, vw = viewportW.value || 0, p = pad.value, st = step();
+            const first = Math.max(0, Math.floor((sl - p - S.cellW) / st));
+            const last = Math.min(S.total - 1, Math.ceil((sl - p + vw) / st) + 1);
+            const out = [];
+            for (let i = first; i <= last; i++) out.push(i);
+            return out;
+          });
+
+          const playheadStyle = computed(() => ({
+            width: Math.max(1, S.cellW) + "px",
+            height: S.cellH + "px",
+            left: Math.round((viewportW.value || 0) / 2 - S.cellW / 2) + "px",
+          }));
+
+          function rotBBox(w, h, deg) {
+            const r = (Math.abs(deg || 0) * Math.PI) / 180;
+            const c = Math.abs(Math.cos(r)), s = Math.abs(Math.sin(r));
+            return [w * c + h * s, w * s + h * c];
+          }
+
+          const canPan = computed(() => {
+            if (!S.fw || !stage.value) return false;
+            const bb = rotBBox(S.fw * S.scale, S.fh * S.scale, S.rot);
+            return bb[0] > stage.value.clientWidth + 1 || bb[1] > stage.value.clientHeight + 1;
+          });
+
+          const viewStyle = computed(() => {
+            if (!S.fw) return { display: "none" };
+            const dw = S.fw * S.scale, dh = S.fh * S.scale;
+            const bb = rotBBox(dw, dh, S.rot);
+            return {
+              width: dw + "px",
+              height: dh + "px",
+              transform:
+                "translate3d(" + (S.tx + (bb[0] - dw) / 2) + "px," + (S.ty + (bb[1] - dh) / 2) + "px,0) rotate(" + S.rot + "deg)",
+              imageRendering: S.scale >= 2 ? "pixelated" : "auto",
+            };
+          });
+
+          function thumbOf(i) { return thumbMap.get(i); }
+          function cellStyle(i) {
+            return {
+              left: pad.value + i * step() + "px",
+              width: Math.max(1, S.cellW) + "px",
+              height: S.cellH + "px",
+            };
+          }
+
+          /* --------------------------- indexeddb --------------------------- */
+          let dbPromise = null;
+          function dbOpen() {
+            if (!dbPromise) {
+              dbPromise = new Promise((res, rej) => {
+                const r = indexedDB.open(DB_NAME, 1);
+                r.onupgradeneeded = () => r.result.createObjectStore(DB_STORE, { keyPath: "idx" });
+                r.onsuccess = () => res(r.result);
+                r.onerror = () => rej(r.error);
+              });
+            }
+            return dbPromise;
+          }
+          function dbGet(idx) {
+            return dbOpen().then((db) => new Promise((res, rej) => {
+              const tx = db.transaction(DB_STORE, "readonly");
+              const g = tx.objectStore(DB_STORE).get(idx);
+              g.onsuccess = () => res(g.result);
+              g.onerror = () => rej(g.error);
+            }));
+          }
+          function dbClear() {
+            return dbOpen().then((db) => new Promise((res, rej) => {
+              const tx = db.transaction(DB_STORE, "readwrite");
+              tx.objectStore(DB_STORE).clear();
+              tx.oncomplete = () => res();
+              tx.onerror = () => rej(tx.error);
+            }));
+          }
+
+          /* ----------------------------- view ------------------------------ */
+          function applyView() {
+            if (!S.fw || !stage.value) return;
+            const vw = stage.value.clientWidth, vh = stage.value.clientHeight;
+            const dw = S.fw * S.scale, dh = S.fh * S.scale;
+            const bb = rotBBox(dw, dh, S.rot), bw = bb[0], bh = bb[1];
+            S.tx = bw <= vw ? (vw - bw) / 2 : Math.min(0, Math.max(vw - bw, S.tx));
+            S.ty = bh <= vh ? (vh - bh) / 2 : Math.min(0, Math.max(vh - bh, S.ty));
+          }
+          function fitScale() {
+            if (!S.fw || !stage.value) return 1;
+            const vw = Math.max(64, stage.value.clientWidth - 24);
+            const vh = Math.max(64, stage.value.clientHeight - 24);
+            const bb = rotBBox(S.fw, S.fh, S.rot);
+            return Math.min(1, vw / bb[0], vh / bb[1]);
+          }
+          function setFit() {
+            S.fit = true;
+            S.scale = fitScale();
+            S.tx = 0; S.ty = 0;
+            applyView();
+          }
+          function oneToOne() {
+            S.fit = false;
+            S.scale = 1; S.tx = 0; S.ty = 0;
+            applyView();
+          }
+          function setScale(next, anchorCenter) {
+            next = Math.max(0.1, Math.min(8, next));
+            if (anchorCenter && S.fw && stage.value) {
+              const vw = stage.value.clientWidth, vh = stage.value.clientHeight;
+              const cx = (vw / 2 - S.tx) / S.scale, cy = (vh / 2 - S.ty) / S.scale;
+              S.scale = next;
+              S.tx = vw / 2 - cx * next;
+              S.ty = vh / 2 - cy * next;
+            } else {
+              S.scale = next; S.tx = 0; S.ty = 0;
+            }
+            S.fit = false;
+            applyView();
+          }
+          function onZoomRange(e) { setScale(parseInt(e.target.value, 10) / 100, true); }
+          function rotate() {
+            S.rot = (S.rot + 90) % 360;
+            if (!S.fw) return;
+            if (S.fit) S.scale = fitScale();
+            S.tx = 0; S.ty = 0;
+            applyView();
+          }
+          function onStageWheel(e) {
+            if (!S.fw) return;
+            setScale(S.scale * (e.deltaY < 0 ? 1.12 : 1 / 1.12), true);
+          }
+          function panStart(e) {
+            if (e.button !== 0 || !canPan.value) return;
+            pan = { x: e.clientX, y: e.clientY, tx: S.tx, ty: S.ty };
+            panning.value = true;
+            try { stage.value.setPointerCapture(e.pointerId); } catch (err) {}
+          }
+          function panMove(e) {
+            if (!pan) return;
+            S.tx = pan.tx + (e.clientX - pan.x);
+            S.ty = pan.ty + (e.clientY - pan.y);
+            applyView();
+          }
+          function panEnd() { pan = null; panning.value = false; }
+
+          /* --------------------------- preview ----------------------------- */
+          async function showFrame(idx) {
+            showPending = idx;
+            if (showing) return;
+            showing = true;
+            try {
+              while (showPending >= 0) {
+                const i = showPending; showPending = -1;
+                if (i === viewIdx) continue;
+                const rec = await dbGet(i);
+                if (!rec) continue;
+                const url = URL.createObjectURL(rec.blob);
+                const im = new Image();
+                im.src = url;
+                try { await im.decode(); } catch (e) {}
+                if (showPending >= 0) { URL.revokeObjectURL(url); continue; }
+                if (viewURL) URL.revokeObjectURL(viewURL);
+                viewURL = url;
+                viewIdx = i;
+                viewUrl.value = url;
+              }
+            } finally { showing = false; }
+          }
+          function setCurrent(idx, centerStrip) {
+            if (!S.total) return;
+            idx = Math.max(0, Math.min(S.total - 1, idx));
+            const changed = idx !== S.current || viewIdx === -1;
+            S.current = idx;
+            if (centerStrip && stripvp.value) {
+              stripvp.value.scrollLeft = idx * step();
+              onStripScroll();
+            }
+            if (!changed) return;
+            showFrame(idx);
+            updateSpeed();
+          }
+          // dragging the strip: follow the playhead live, but cap the preview
+          // rate so we are not decoding an image on every pointermove.
+          function seekLive(idx) {
+            if (!S.total) return;
+            idx = Math.max(0, Math.min(S.total - 1, idx));
+            if (idx === S.current) return;
+            S.current = idx;
+            const now = performance.now();
+            clearTimeout(liveTimer);
+            if (now - liveLast > 45) {
+              liveLast = now;
+              showFrame(idx);
+            } else {
+              liveTimer = setTimeout(() => { liveLast = performance.now(); showFrame(S.current); }, 50);
+            }
+          }
+
+          /* ---------------------------- strip ------------------------------- */
+          function indexAtCenter() {
+            const sl = stripvp.value ? stripvp.value.scrollLeft : 0;
+            return Math.max(0, Math.min(S.total - 1, Math.round(sl / step())));
+          }
+          function onStripScroll() {
+            if (!stripvp.value) return;
+            const sl = stripvp.value.scrollLeft;
+            if (Math.abs(sl - stripScroll.value) > 0.5) stripScroll.value = sl;
+            if (!S.total || !S.cellW || drag) return;
+            setCurrent(indexAtCenter(), false);
+            if (!drag) snapSoon(110);
+          }
+          function snapSoon(delay) {
+            clearTimeout(snapTimer);
+            snapTimer = setTimeout(() => {
+              if (!S.total || drag || !stripvp.value) return;
+              const idx = indexAtCenter();
+              const target = idx * step();
+              if (Math.abs(stripvp.value.scrollLeft - target) > 1) stripvp.value.scrollLeft = target;
+              if (idx !== S.current) setCurrent(idx, false);
+            }, delay);
+          }
+          function onStripWheel(e) {
+            if (!S.total || !stripvp.value) return;
+            const d = Math.abs(e.deltaY) > Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+            const mul = e.deltaMode === 1 ? 16 : 1;
+            stripvp.value.scrollLeft += d * mul * (e.shiftKey ? 14 : 5);
+            snapSoon(90);
+          }
+          function stripDown(e) {
+            if (e.button !== 0 || !S.total) return;
+            drag = { x: e.clientX, scroll: stripvp.value.scrollLeft, moved: 0, id: e.pointerId, t: performance.now() };
+            grabbing.value = true;
+            try { stripvp.value.setPointerCapture(e.pointerId); } catch (err) {}
+          }
+          function stripMove(e) {
+            if (!drag) return;
+            const dx = e.clientX - drag.x;
+            if (Math.abs(dx) > Math.abs(drag.moved)) drag.moved = dx;
+            stripvp.value.scrollLeft = drag.scroll - dx;
+            seekLive(indexAtCenter());
+          }
+          function stripUp(e) {
+            if (!drag) return;
+            const wasClick = Math.abs(drag.moved) < 5 && performance.now() - drag.t < 400;
+            const id = drag.id;
+            drag = null;
+            grabbing.value = false;
+            try { stripvp.value.releasePointerCapture(id); } catch (err) {}
+            if (!S.total) return;
+            if (wasClick) {
+              const rect = stripvp.value.getBoundingClientRect();
+              const x = e.clientX - rect.left + stripvp.value.scrollLeft - pad.value;
+              setCurrent(Math.floor(x / step()), true);
+            } else {
+              setCurrent(indexAtCenter(), true);
+            }
+          }
+          function onSeekInput(e) {
+            if (!S.total) return;
+            const idx = parseInt(e.target.value, 10) || 0;
+            setCurrent(idx, true);
+            if (!haveSet.has(idx) && (S.busy || !allHave())) {
+              jumpReq = idx;
+              wakeAll();
+            }
+          }
+
+          /* ------------------------- worker plumbing ------------------------ */
+          function wakeAll() { const w = waiters; waiters = []; for (let i = 0; i < w.length; i++) w[i](); }
+          function waitChange() { return new Promise((r) => waiters.push(r)); }
+          function tick() { return new Promise((r) => setTimeout(r, 0)); }
+          function say(msg, err) { status.value = msg || ""; isErr.value = !!err; }
+          function progress() { updateSpeed(); }
+          function updateSpeed() {
+            const dt = (performance.now() - t0) / 1000;
+            if (dt < 0.4 || S.decoded < 2) { speedText.value = "—"; return; }
+            const rate = S.decoded / dt;
+            const remain = S.total > S.decoded ? Math.ceil((S.total - S.decoded) / rate) : 0;
+            speedText.value = rate.toFixed(1) + " 帧/秒" + (remain ? " · 剩约 " + remain + "s" : "") + " · " + (S.bytes / 1048576).toFixed(1) + " MB";
+          }
+
+          function resetAll() {
+            abort = true;
+            if (decWorker) { decWorker.terminate(); decWorker = null; }
+            encWorkers.forEach((w) => w.terminate());
+            encWorkers = []; encReady = 0; inFlight = 0; rr = 0;
+            ALL = []; seqOfIdx = null; idxOfSeq = null; seqByTs = null; haveSet = new Set();
+            plan = []; planPos = 0; curPlanItem = null; nextSeq = 0;
+            feedFinished = false; jumpReq = -1; backfills = 0; running = false; decReadyWait = null; frameHandler = null;
+            thumbMap.forEach((u) => URL.revokeObjectURL(u));
+            thumbMap.clear();
+            if (viewURL) { URL.revokeObjectURL(viewURL); viewURL = ""; }
+            viewUrl.value = ""; viewIdx = -1;
+            if (zipUrl.value) { URL.revokeObjectURL(zipUrl.value); zipUrl.value = ""; }
+            S.decoded = 0; S.total = 0; S.fw = 0; S.fh = 0; S.current = 0; S.bytes = 0;
+            S.busy = false; S.fit = true; S.scale = 1; S.tx = 0; S.ty = 0;
+            speedText.value = "—";
+            stripScroll.value = 0;
+            abort = false;
+          }
+
+          function fail(msg) { say(msg, true); S.busy = false; }
+
+          async function openFile(file) {
+            if (!file) return;
+            if (S.busy) { say("当前视频还在处理，先点「停止」或等它跑完", true); return; }
+            resetAll();
+            try { await dbClear(); } catch (e) {}
+
+            S.fileName = file.name;
+            S.busy = true;
+            const key = qualityKey.value in MODES ? qualityKey.value : "jpeg95";
+            mode = MODES[key];
+            S.bytes = 0; t0 = performance.now();
+            warnedType = "";
+            metaText.value = file.name + "  ·  " + (file.size / 1048576).toFixed(1) + " MB";
+            say("正在解析容器…");
+
+            if (typeof MP4Box === "undefined") { fail("mp4box 没加载成功，检查网络后刷新"); return; }
+
+            const mp4 = MP4Box.createFile();
+            let vt = null, description = null, config = null, resolved = false;
+            let readyResolve;
+            const readyP = new Promise((r) => { readyResolve = r; });
+            mp4.onError = (e) => fail("MP4 解析失败：" + e);
+            mp4.onReady = (info) => {
+              const t = info.videoTracks && info.videoTracks[0];
+              if (!t) { fail("这个文件里没有视频轨道"); return; }
+              vt = t;
+              const trak = mp4.getTrackById(t.id);
+              const entry = trak.mdia.minf.stbl.stsd.entries[0];
+              const box = entry.avcC || entry.hvcC || entry.av1C || entry.vpcC;
+              if (box) {
+                const ds = new DataStream(undefined, 0, DataStream.BIG_ENDIAN);
+                box.write(ds);
+                description = new Uint8Array(ds.buffer, 8);
+              }
+              config = { codec: t.codec, codedWidth: t.track_width, codedHeight: t.track_height };
+              if (description) config.description = description;
+              mp4.setExtractionOptions(t.id, null, { nbSamples: 32 });
+              mp4.start();
+              resolved = true;
+              readyResolve();
+            };
+            mp4.onSamples = (id, user, samples) => {
+              for (let i = 0; i < samples.length; i++) {
+                const s = samples[i];
+                ALL.push({
+                  ts: Math.round((s.cts * 1e6) / s.timescale),
+                  dur: Math.round((s.duration * 1e6) / s.timescale),
+                  sync: s.is_sync,
+                  data: new Uint8Array(s.data),
+                });
+              }
+              wakeAll();
+            };
+
+            const CH = 4 * 1024 * 1024;
+            const appendP = (async () => {
+              for (let off = 0; off < file.size; off += CH) {
+                if (abort) return;
+                const part = await file.slice(off, Math.min(off + CH, file.size)).arrayBuffer();
+                part.fileStart = off;
+                mp4.appendBuffer(part);
+                await tick();
+              }
+              if (abort) return;
+              mp4.flush();
+            })();
+
+            await Promise.race([readyP, appendP]);
+            if (!resolved && !config) await appendP;
+            if (abort) return;
+            if (!config) { fail("无法从该文件里解析出视频轨道，仅支持 MP4 / MOV"); return; }
+            if (!config.codec) { fail("这个视频的编码信息不完整，无法交给 WebCodecs 解码"); return; }
+
+            S.fw = vt.track_width || vt.video.width;
+            S.fh = vt.track_height || vt.video.height;
+            S.total = vt.nb_samples || (vt.samples ? vt.samples.length : 0);
+            S.duration = vt.duration / vt.timescale;
+            S.fps = S.total / (S.duration || 1);
+            S.cellW = Math.max(48, Math.round((S.cellH * S.fw) / S.fh));
+            S.current = 0;
+            setFit();
+            measureStrip();
+
+            const hasWebCodecs = typeof VideoDecoder !== "undefined";
+            if (!hasWebCodecs) {
+              // iOS below 16.4 has no WebCodecs: seek a real <video> instead.
+              say("当前浏览器没有 WebCodecs，改用 video 逐帧 seek 解码（较慢但可用）");
+              await appendP;
+              for (let i = 0; i < 40 && ALL.length < (vt.nb_samples || 0); i++) await tick();
+              if (abort) return;
+              buildIndexTable();
+              runSeekPipeline(file);
+              return;
+            }
+
+            const gpuOn = !!gpu.value;
+            if (gpuOn) config.hardwareAcceleration = "prefer-hardware";
+            let support = null;
+            try { support = await VideoDecoder.isConfigSupported(config); } catch (e) { support = null; }
+            if ((!support || !support.supported) && gpuOn) {
+              delete config.hardwareAcceleration;
+              try { support = await VideoDecoder.isConfigSupported(config); } catch (e) { support = null; }
+            }
+            if (!support || !support.supported) {
+              fail("浏览器不支持解码 " + config.codec + "（" + S.fw + "×" + S.fh + "）。换 Chrome / Edge，或换一个 H.264 视频试试。");
+              return;
+            }
+
+            const encURL = workerURL(ENCODER_SRC);
+            const hw = navigator.hardwareConcurrency || 4;
+            const manual = parseInt(threadSel.value, 10) || 0;
+            let n = manual > 0 ? Math.min(100, manual) : Math.max(4, Math.min(16, hw - 2));
+            if (isIOS) n = Math.min(n, Math.max(2, Math.min(4, hw))); // iOS kills pages that spawn too much
+            const frameBytes = Math.max(1, S.fw * S.fh * 4);
+            LIMIT = Math.max(6, Math.min(n * 6, Math.floor(1.2e9 / frameBytes)));
+            for (let i = 0; i < n; i++) {
+              let w;
+              try { w = new Worker(encURL); } catch (err) { fail("无法创建编码线程（file:// 打开时可能被拦截）"); return; }
+              w.onmessage = onEncoderMessage;
+              w.onerror = (e) => fail("编码线程出错：" + (e.message || "未知错误"));
+              w.postMessage({ type: "init", mime: mode.type, quality: mode.quality, accel: gpuOn });
+              encWorkers.push(w);
+            }
+
+            try { decWorker = new Worker(workerURL(DECODER_SRC)); } catch (err) { fail("无法创建解码线程（file:// 打开时可能被拦截）"); return; }
+            decWorker.onmessage = onDecoderMessage;
+            decWorker.onerror = (e) => fail("解码线程出错：" + (e.message || "未知错误"));
+
+            frameHandler = (frame, w2, h2, ts) => {
+              const seq = seqByTs ? seqByTs.get(ts) : undefined;
+              const idx = seq === undefined ? -1 : idxOfSeq[seq];
+              if (idx < 0 || haveSet.has(idx)) { try { frame.close(); } catch (e0) {} return; }
+              encWorkers[rr++ % encWorkers.length].postMessage({ type: "frame", idx, frame, w: w2, h: h2, ts, accel: gpuOn }, [frame]);
+              inFlight++;
+            };
+
+            say("正在解析视频轨道…");
+            await appendP;
+            if (abort) return;
+            buildIndexTable();
+            measureStrip();
+            if (!ALL.length) { fail("这个视频里没有可解码的帧"); return; }
+
+            cfgRef = config;
+            await openDecoderWorker();
+            if (abort) return;
+            startPipeline();
+          }
+
+          function buildIndexTable() {
+            const n = ALL.length;
+            seqOfIdx = new Array(n);
+            idxOfSeq = new Int32Array(n);
+            seqByTs = new Map();
+            for (let i = 0; i < n; i++) seqOfIdx[i] = i;
+            seqOfIdx.sort((a, b) => ALL[a].ts - ALL[b].ts);
+            for (let k = 0; k < n; k++) {
+              idxOfSeq[seqOfIdx[k]] = k;
+              seqByTs.set(ALL[seqOfIdx[k]].ts, seqOfIdx[k]);
+            }
+            S.total = n;
+          }
+          function keyframeAtOrBefore(seq) {
+            let j = Math.min(seq, ALL.length - 1);
+            while (j > 0 && !ALL[j].sync) j--;
+            return j;
+          }
+          function openDecoderWorker() {
+            return new Promise((res) => {
+              decReadyWait = res;
+              decWorker.postMessage({ type: "init", config: cfgRef });
+            });
+          }
+          function onDecoderMessage(e) {
+            const d = e.data;
+            if (d.type === "frame") {
+              if (frameHandler) frameHandler(d.frame, d.w, d.h, d.ts);
+            } else if (d.type === "ready") {
+              S.hw = !!d.hw;
+              if (decReadyWait) { const r0 = decReadyWait; decReadyWait = null; r0(); }
+            } else if (d.type === "done") {
+              feedFinished = true;
+              checkDone();
+            } else if (d.type === "error") {
+              fail(d.msg);
+            }
+          }
+          function allHave() { return haveSet && S.total > 0 && haveSet.size >= S.total; }
+          function checkDone() {
+            if (abort || !feedFinished || inFlight > 0) return;
+            if (!allHave()) {
+              if (backfills >= 2) { finalize(); return; }
+              backfills++;
+              plan = [{ from: 0, to: ALL.length - 1 }];
+              planPos = 0; curPlanItem = null; nextSeq = -1; feedFinished = false;
+              runPipeline();
+              return;
+            }
+            finalize();
+          }
+          function finalize() {
+            if (!S.busy) return;
+            S.busy = false;
+            feedFinished = true;
+            progress();
+            const secs = (performance.now() - t0) / 1000;
+            say("全部完成：" + haveSet.size + " 帧 · " + S.fw + "×" + S.fh + " · " + mode.label + " · 用时 " + secs.toFixed(1) + "s · " + (S.bytes / 1048576).toFixed(1) + " MB");
+          }
+          function startPipeline() {
+            plan = [{ from: 0, to: ALL.length - 1 }];
+            planPos = 0; curPlanItem = null; nextSeq = -1; feedFinished = false;
+            say("正在逐帧解码 · " + mode.label + " · " + encWorkers.length + " 个编码线程 · 解码偏好：" + (S.hw ? "硬件（浏览器可能自动回退）" : "软件"));
+            runPipeline();
+          }
+          async function handleJump() {
+            const target = jumpReq; jumpReq = -1;
+            if (target < 0 || !ALL.length) return;
+            lastJumpAt = performance.now();
+            const seqT = seqOfIdx[Math.max(0, Math.min(S.total - 1, target))];
+            const kf = keyframeAtOrBefore(seqT);
+            plan = [{ from: kf, to: ALL.length - 1 }, { from: 0, to: kf - 1 }];
+            planPos = 0; curPlanItem = null; nextSeq = -1; feedFinished = false;
+            wakeAll();
+            await openDecoderWorker();
+            if (abort) return;
+            say("已跳转到第 " + (target + 1) + " 帧，优先导出该位置及之后的帧…");
+          }
+          async function runPipeline() {
+            if (running) return;
+            running = true;
+            try {
+              while (!abort) {
+                if (jumpReq >= 0 && performance.now() - lastJumpAt > 120) { await handleJump(); continue; }
+                if (!curPlanItem) {
+                  if (planPos >= plan.length) break;
+                  const it = plan[planPos++];
+                  if (it.to < it.from) continue;
+                  curPlanItem = it;
+                  nextSeq = it.from;
+                }
+                if (nextSeq > curPlanItem.to) { curPlanItem = null; continue; }
+                if (inFlight >= LIMIT) { await waitChange(); continue; }
+                const s = ALL[nextSeq++];
+                decWorker.postMessage({
+                  type: "chunk",
+                  chunk: { type: s.sync ? "key" : "delta", timestamp: s.ts, duration: s.dur, data: s.data },
+                });
+              }
+              if (abort) return;
+              curPlanItem = null;
+              decWorker.postMessage({ type: "flush" });
+            } finally { running = false; }
+          }
+          function onEncoderMessage(e) {
+            const d = e.data;
+            if (d.type === "ready") { encReady++; return; }
+            if (d.type === "error") { fail(d.msg); return; }
+            if (d.type !== "frame-done") return;
+            inFlight--;
+            if (haveSet.has(d.idx)) return;
+
+            const old = thumbMap.get(d.idx);
+            if (old) URL.revokeObjectURL(old);
+            thumbMap.set(d.idx, URL.createObjectURL(d.thumb));
+            haveSet.add(d.idx);
+            S.decoded = haveSet.size;
+            S.bytes += d.size;
+            if (d.realType && d.realType !== mode.type && warnedType !== d.realType) {
+              warnedType = d.realType;
+              say("Safari 把编码回退成了 " + d.realType + "（不支持所选格式），扩展名会跟着实际类型走");
+            }
+            if (S.decoded === 1) {
+              S.fw = d.w; S.fh = d.h;
+              S.cellW = Math.max(48, Math.round((S.cellH * S.fw) / S.fh));
+              setFit();
+              setCurrent(0, true);
+            }
+            if (d.idx === S.current) showFrame(d.idx);
+            progress();
+            wakeAll();
+            checkDone();
+          }
+
+          /* ------------------ fallback: seek a <video> -------------------- */
+          async function runSeekPipeline(file) {
+            if (!videoEl) {
+              videoEl = document.createElement("video");
+              videoEl.setAttribute("playsinline", "");
+              videoEl.setAttribute("webkit-playsinline", "");
+              videoEl.muted = true;
+              videoEl.preload = "auto";
+              videoEl.style.cssText = "position:fixed;left:-4px;top:-4px;width:2px;height:2px;opacity:.01;pointer-events:none";
+              document.body.appendChild(videoEl);
+            }
+            if (videoUrl) URL.revokeObjectURL(videoUrl);
+            videoUrl = URL.createObjectURL(file);
+            videoEl.src = videoUrl;
+            videoEl.load();
+            try {
+              await new Promise((res, rej) => {
+                videoEl.addEventListener("loadedmetadata", res, { once: true });
+                videoEl.addEventListener("error", () => rej(new Error("这个文件在浏览器里打不开")), { once: true });
+              });
+            } catch (err) { fail(err.message); return; }
+
+            const cw = videoEl.videoWidth, chh = videoEl.videoHeight;
+            const canvas = document.createElement("canvas");
+            canvas.width = cw; canvas.height = chh;
+            const ctx = canvas.getContext("2d", { alpha: false });
+            const tcanvas = document.createElement("canvas");
+            const tctx = tcanvas.getContext("2d", { alpha: false });
+            const fps = S.fps || 30;
+            say("正在逐帧 seek 解码 · 共 " + S.total + " 帧，iOS 上每帧约 100ms");
+
+            for (let i = 0; i < S.total; i++) {
+              if (abort) return;
+              const t = Math.min((i + 0.5) / fps, Math.max(0, (S.duration || 0) - 0.001));
+              await seekTo(videoEl, t);
+              ctx.drawImage(videoEl, 0, 0, cw, chh);
+              const blob = await toBlob(canvas, mode.type, mode.quality);
+              const th = Math.min(100, chh), tw = Math.max(1, Math.round((cw * th) / chh));
+              tcanvas.width = tw; tcanvas.height = th;
+              tctx.drawImage(canvas, 0, 0, cw, chh, 0, 0, tw, th);
+              const thumb = await toBlob(tcanvas, "image/jpeg", 0.62);
+              if (blob.type !== mode.type && warnedType !== blob.type) {
+                warnedType = blob.type;
+                say("Safari 把编码回退成了 " + blob.type + "（不支持所选格式）");
+              }
+              const old = thumbMap.get(i);
+              if (old) URL.revokeObjectURL(old);
+              thumbMap.set(i, URL.createObjectURL(thumb));
+              haveSet.add(i);
+              await dbOpen().then((db) => new Promise((res, rej) => {
+                const tx = db.transaction(DB_STORE, "readwrite");
+                tx.objectStore(DB_STORE).put({ idx: i, blob });
+                tx.oncomplete = () => res();
+                tx.onerror = () => rej(tx.error);
+              }));
+              S.decoded = i + 1;
+              S.bytes += blob.size;
+              if (i === 0) {
+                S.fw = cw; S.fh = chh;
+                S.cellW = Math.max(48, Math.round((S.cellH * S.fw) / S.fh));
+                setFit(); setCurrent(0, true);
+              }
+              if (i === S.current) showFrame(i);
+              progress();
+            }
+            S.busy = false;
+            say("全部完成：" + haveSet.size + " 帧 · " + cw + "×" + chh + " · seek 模式 · " + (S.bytes / 1048576).toFixed(1) + " MB");
+          }
+          function seekTo(video, t) {
+            return new Promise((res) => {
+              let done = false, timer = 0, poll = 0;
+              const finish = () => {
+                if (done) return;
+                done = true;
+                clearTimeout(timer); clearInterval(poll);
+                res();
+              };
+              timer = setTimeout(finish, 1200);
+              video.addEventListener("seeked", finish, { once: true });
+              poll = setInterval(() => {
+                if (!video.seeking && Math.abs(video.currentTime - t) < 0.02) finish();
+              }, 60);
+              try { video.currentTime = t; } catch (e) { finish(); }
+            });
+          }
+          function toBlob(canvas, type, quality) {
+            return new Promise((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej(new Error("canvas 编码失败"))), type, quality));
+          }
+
+          /* --------------------------- controls ---------------------------- */
+          function onFile(e) {
+            const f = e.target.files && e.target.files[0];
+            e.target.value = "";
+            if (f) openFile(f);
+          }
+          function onDrop(e) {
+            dragOver.value = false;
+            const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+            if (f) openFile(f);
+          }
+          function stopAll() {
+            abort = true;
+            if (decWorker) { try { decWorker.postMessage({ type: "close" }); } catch (e) {} }
+            encWorkers.forEach((w) => { try { w.terminate(); } catch (e) {} });
+            encWorkers = [];
+            S.busy = false;
+            wakeAll();
+            say("已停止（当前已导出 " + S.decoded + " 帧）");
+          }
+
+          /* ---------------------------- export ----------------------------- */
+          async function doExport() {
+            if (!S.total || S.decoded === 0) { say("还没有可导出的帧", true); return; }
+            if (exporting.value) return;
+            exporting.value = true;
+            const base = (S.fileName || "frames").replace(/\.[^.]+$/, "");
+            const digits = String(S.total).length;
+            let writable = null;
+            try {
+              if (window.showSaveFilePicker) {
+                try {
+                  const handle = await window.showSaveFilePicker({
+                    suggestedName: base + "_frames.zip",
+                    types: [{ description: "ZIP 压缩包", accept: { "application/zip": [".zip"] } }],
+                  });
+                  writable = await handle.createWritable();
+                } catch (err) {
+                  if (err && err.name === "AbortError") throw err;
+                }
+              }
+              const sink = writable || memorySink();
+              const zw = new ZipWriter(sink);
+              let written = 0, frames = 0;
+              for (let i = 0; i < S.total; i++) {
+                const rec = await dbGet(i);
+                if (!rec) continue;
+                const ext = /png/.test(rec.blob.type) ? "png" : /webp/.test(rec.blob.type) ? "webp" : "jpg";
+                const name = "frame_" + String(i + 1).padStart(digits, "0") + "." + ext;
+                await zw.add(name, rec.blob);
+                written += rec.blob.size;
+                frames++;
+                if (frames % 8 === 0) say("正在打包：" + frames + " / " + S.decoded + " 帧 · " + (written / 1048576).toFixed(1) + " MB");
+              }
+              await zw.close();
+              if (!writable) {
+                const blob = new Blob(sink.parts, { type: "application/zip" });
+                if (zipUrl.value) URL.revokeObjectURL(zipUrl.value);
+                zipName.value = base + "_frames.zip";
+                zipUrl.value = URL.createObjectURL(blob);
+                say("导出完成：" + frames + " 帧 · " + (written / 1048576).toFixed(1) + " MB，点「保存 ZIP ↓」下载");
+              } else {
+                say("导出完成：" + frames + " 帧 · " + (written / 1048576).toFixed(1) + " MB");
+              }
+            } catch (err) {
+              if (err && err.name === "AbortError") say("已取消导出");
+              else say("导出失败：" + ((err && err.message) || err), true);
+            } finally {
+              exporting.value = false;
+            }
+          }
+
+          /* --------------------------- keyboard ---------------------------- */
+          function onKey(e) {
+            if (!S.total) return;
+            if (e.target && /input|textarea|select/i.test(e.target.tagName)) return;
+            let n = 0;
+            if (e.key === "ArrowRight") n = e.shiftKey ? 10 : 1;
+            else if (e.key === "ArrowLeft") n = -(e.shiftKey ? 10 : 1);
+            else if (e.key === "Home") { e.preventDefault(); setCurrent(0, true); return; }
+            else if (e.key === "End") { e.preventDefault(); setCurrent(S.total - 1, true); return; }
+            else if (e.key === "+" || e.key === "=") { setScale(S.scale * 1.25, true); return; }
+            else if (e.key === "-") { setScale(S.scale / 1.25, true); return; }
+            else if (e.key === "0") { setFit(); return; }
+            if (n) { e.preventDefault(); setCurrent(S.current + n, true); }
+          }
+
+          /* ---------------------------- layout ----------------------------- */
+          let ro = null;
+          function measureStrip() {
+            if (!stripvp.value) return;
+            viewportW.value = stripvp.value.clientWidth;
+            stripScroll.value = stripvp.value.scrollLeft;
+          }
+          function onResize() {
+            measureStrip();
+            if (S.fw) { if (S.fit) S.scale = fitScale(); applyView(); }
+            if (S.total && stripvp.value) stripvp.value.scrollLeft = S.current * step();
+          }
+
+          onMounted(() => {
+            measureStrip();
+            if (stripvp.value && typeof ResizeObserver !== "undefined") {
+              ro = new ResizeObserver(() => onResize());
+              ro.observe(stripvp.value);
+              if (stage.value) ro.observe(stage.value);
+            }
+            window.addEventListener("keydown", onKey);
+            window.addEventListener("resize", onResize);
+            if (typeof VideoDecoder === "undefined") {
+              say("当前浏览器没有 WebCodecs：仍可导入视频，会用 video 逐帧 seek 的方式导出（较慢）");
+            }
+          });
+          onBeforeUnmount(() => {
+            abort = true;
+            if (ro) ro.disconnect();
+            window.removeEventListener("keydown", onKey);
+            window.removeEventListener("resize", onResize);
+            if (decWorker) decWorker.terminate();
+            encWorkers.forEach((w) => w.terminate());
+            if (videoEl) videoEl.remove();
+            if (videoUrl) URL.revokeObjectURL(videoUrl);
+            thumbMap.forEach((u) => URL.revokeObjectURL(u));
+            if (viewURL) URL.revokeObjectURL(viewURL);
+            if (zipUrl.value) URL.revokeObjectURL(zipUrl.value);
+          });
+
+          return {
+            S, stage, stripvp, status, isErr, metaText, qualityKey, threadSel, gpu, exporting,
+            viewUrl, speedText, zipUrl, zipName, dragOver, panning, grabbing, thumbMap,
+            pct, frameInfo, seekPct, zoomLabel, pad, trackWidth, visibleCells, playheadStyle, canPan, viewStyle,
+            thumbOf, cellStyle, onFile, onDrop, stopAll, doExport, rotate, setFit, oneToOne, onZoomRange,
+            onStageWheel, panStart, panMove, panEnd, onStripScroll, onStripWheel, stripDown, stripMove, stripUp, onSeekInput,
+          };
+        },
+      }).mount("#app");
+      }
+
+      // unpkg can fail on a cold start: retry once instead of leaving a blank page.
+      if (typeof Vue !== "undefined") {
+        startApp();
+      } else {
+        let tries = 0;
+        const retry = () => {
+          tries++;
+          const s = document.createElement("script");
+          s.src = "https://unpkg.com/vue@3/dist/vue.global.prod.js";
+          s.onload = () => startApp();
+          s.onerror = () => {
+            if (tries < 2) setTimeout(retry, 800);
+            else {
+              const m = document.querySelector(".statusline .msg");
+              if (m) m.textContent = "Vue 加载失败，请检查网络后刷新页面";
+            }
+          };
+          document.head.appendChild(s);
+        };
+        retry();
+      }
+    </script>
+  </body>
+</html>

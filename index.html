@@ -26,7 +26,7 @@
     <meta name="twitter:title" content="wonderfulCollections · 前端插件实践集" />
     <meta name="twitter:description" content="收集常用前端插件与库的实践示例：ECharts、GSAP、Lottie、Masonry、SortableJS、Swiper、three.js、Tiptap、Cropper.js。每个示例都是单文件 HTML，基于 Vue3 与 CDN，无需构建。" />
     <meta name="twitter:image" content="https://shiniest.cn/logo.png" />
-    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"wonderfulCollections","alternateName":"前端插件实践集","description":"收集常用前端插件与库的实践示例，每个示例都是单文件 HTML，基于 Vue3 与 CDN。","inLanguage":"zh-CN","url":"https://practices.shiniest.cn/","hasPart":[{"@type":"WebPage","name":"Cropper.js 图片裁剪实践","url":"https://practices.shiniest.cn/collections/cropper/"},{"@type":"WebPage","name":"ECharts 图表实践","url":"https://practices.shiniest.cn/collections/echarts/"},{"@type":"WebPage","name":"GSAP 滚动动画实践","url":"https://practices.shiniest.cn/collections/gsap/"},{"@type":"WebPage","name":"Lottie 动画实践","url":"https://practices.shiniest.cn/collections/lottie/"},{"@type":"WebPage","name":"Masonry 瀑布流布局实践","url":"https://practices.shiniest.cn/collections/masonry/"},{"@type":"WebPage","name":"SortableJS 拖拽排序实践","url":"https://practices.shiniest.cn/collections/sortablejs/"},{"@type":"WebPage","name":"Swiper 轮播实践","url":"https://practices.shiniest.cn/collections/swiper/"},{"@type":"WebPage","name":"three.js 3D 实践","url":"https://practices.shiniest.cn/collections/three/"},{"@type":"WebPage","name":"Tiptap 富文本编辑器实践","url":"https://practices.shiniest.cn/collections/tiptap/"}]}</script>
+    <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebSite","name":"wonderfulCollections","alternateName":"前端插件实践集","description":"收集常用前端插件与库的实践示例，每个示例都是单文件 HTML，基于 Vue3 与 CDN。","inLanguage":"zh-CN","url":"https://practices.shiniest.cn/","hasPart":[{"@type":"WebPage","name":"Cropper.js 图片裁剪实践","url":"https://practices.shiniest.cn/collections/cropper/"},{"@type":"WebPage","name":"ECharts 图表实践","url":"https://practices.shiniest.cn/collections/echarts/"},{"@type":"WebPage","name":"GSAP 滚动动画实践","url":"https://practices.shiniest.cn/collections/gsap/"},{"@type":"WebPage","name":"Lottie 动画实践","url":"https://practices.shiniest.cn/collections/lottie/"},{"@type":"WebPage","name":"Masonry 瀑布流布局实践","url":"https://practices.shiniest.cn/collections/masonry/"},{"@type":"WebPage","name":"SortableJS 拖拽排序实践","url":"https://practices.shiniest.cn/collections/sortablejs/"},{"@type":"WebPage","name":"Swiper 轮播实践","url":"https://practices.shiniest.cn/collections/swiper/"},{"@type":"WebPage","name":"three.js 3D 实践","url":"https://practices.shiniest.cn/collections/three/"},{"@type":"WebPage","name":"Tiptap 富文本编辑器实践","url":"https://practices.shiniest.cn/collections/tiptap/"},{"@type":"WebPage","name":"Worker 视频逐帧导出实践","url":"https://practices.shiniest.cn/collections/worker/"}]}</script>
     <style>
       :root {
         --bg: #fbfbfd;
@@ -185,6 +185,15 @@
           <div class="links">
             <a class="demo" href="./collections/tiptap/index.html" target="_blank"><span>Demo</span><span>→</span></a>
             <a class="site" href="https://tiptap.dev/" target="_blank"><span>Official Site</span><span>↗</span></a>
+          </div>
+        </li>
+        <li class="card">
+          <div class="card-head"><span class="index">10</span><h2>Worker</h2></div>
+          <p class="desc-zh">浏览器多线程能力，本示例把视频解封装、WebCodecs 解码、OffscreenCanvas 编码与 ZIP 打包全放进 Worker，并针对 iOS Safari 做了能力检测、seek 降级与下载手势适配。</p>
+          <p class="desc-en">A Web Worker is a second thread with its own event loop: it keeps a long decode-encode loop away from the page, trades messages instead of sharing state, and hands back finished blobs. This demo runs the whole frame-export pipeline there, with a seek fallback for browsers that lack WebCodecs.</p>
+          <div class="links">
+            <a class="demo" href="./collections/worker/index.html" target="_blank"><span>Demo</span><span>→</span></a>
+            <a class="site" href="https://developer.mozilla.org/en-US/docs/Web/API/Web_Workers_API" target="_blank"><span>Official Site</span><span>↗</span></a>
           </div>
         </li>
       </ul>
